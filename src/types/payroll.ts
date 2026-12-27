@@ -1,0 +1,48 @@
+export type ShiftType = 'morning' | 'night' | 'overnight';
+
+export interface SalaryConfig {
+  base: number;
+  days: number;
+  hours: number;
+  bonus: number;
+}
+
+export type DaysData = Record<string, string[]>;
+
+export interface StoredMonthData {
+  days: DaysData;
+  conf: SalaryConfig;
+}
+
+export interface SalarySummary {
+  hourlyRate: number;
+  base: number;
+  bonus: number;
+  ot2Value: number;
+  otNightValue: number;
+  allowances: number;
+  netDeductions: number;
+  rawDeductions: number;
+  compValue: number;
+  grandTotal: number;
+  totX2Hours: number;
+  totNightHours: number;
+  holidayDaysCount: number;
+  fridayDaysCount: number;
+  doubleWorkDaysCount: number;
+  extraDaysLabel: string;
+  netDaysLabel: string;
+  isNetNegative: boolean;
+}
+
+export interface PendingMonthAlert {
+  month: string;
+  surplusDays: number;
+  surplusValue: number;
+}
+
+export interface ToastNotice {
+  id: number;
+  kind: 'success' | 'error' | 'info';
+  text: string;
+}

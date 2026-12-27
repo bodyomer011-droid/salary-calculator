@@ -1,0 +1,73 @@
+// إعدادات الشيت الخاص بك
+const SPREADSHEET_ID = '1543xH4r2AhQFIQto4FPRU8nMZ8nbgb2Jg-hUIm3JGbE';
+const TARGET_GID = 1663946040; // معرف الصفحة المحددة
+
+function doGet(e) {
+  const params = e.parameter;
+  if (params.action === 'import') {
+    return handleImport(params.month);
+  }
+  return response({status: 'error', message: 'Invalid action'});
+}
+
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+    return handleExport(data);
+  } catch (error) {
+    return response({status: 'error', message: error.toString()});
+  }
+}
+
+// دالة للبحث عن الصفحة المحددة بالـ GID
+function getTargetSheet() {
+  const ss = SpreadsheetApp.openById(SPREADSHEET_ID);
+  const sheets = ss.getSheets();
+  const sheet = sheets.find(s => s.getSheetId() === TARGET_GID);
+  return sheet || ss.getActiveSheet(); 
+}
+
+function handleExport(data) {
+  const sheet = getTargetSheet();
+  const month = data.month;
+  // تحويل البيانات لنص وتخزينها
+  const jsonData = JSON.stringify(data);
+  const timestamp = new Date().toLocaleString("en-US", {timeZone: "Africa/Cairo"});
+
+  // إنشاء الترويسة لو الشيت فاضي
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(['الشهر', 'البيانات_الخام (JSON)', 'تاريخ التحديث']);
+  }
+
+  // البحث عن الشهر لتحديثه بدلاً من تكراره
+  const textFinder = sheet.createTextFinder(month).matchEntireCell(true);
+  const found = textFinder.findNext();
+
+  if (found) {
+    const row = found.getRow();
+    sheet.getRange(row, 2).setValue(jsonData);
+    sheet.getRange(row, 3).setValue(timestamp);
+  } else {
+    sheet.appendRow([month, jsonData, timestamp]);
+  }
+  
+  return response({status: 'success'});
+}
+
+function handleImport(month) {
+  const sheet = getTargetSheet();
+  const textFinder = sheet.createTextFinder(month).matchEntireCell(true);
+  const found = textFinder.findNext();
+  
+  if (found) {
+    const row = found.getRow();
+    const jsonString = sheet.getRange(row, 2).getValue();
+    return response({status: 'success', data: JSON.parse(jsonString)});
+  } else {
+    return response({status: 'not_found'});
+  }
+}
+
+function response(data) {
+  return ContentService.createTextOutput(JSON.stringify(data)).setMimeType(ContentService.MimeType.JSON);
+}

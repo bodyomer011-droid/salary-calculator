@@ -1,0 +1,6 @@
+{
+  "name": "Aln Nmer Payroll",
+  "description": "حاسبة المرتبات والورديات (26-25) مع مزامنة Google Sheets وتصدير PDF ودعم PWA للهاتف.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

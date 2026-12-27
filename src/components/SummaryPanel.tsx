@@ -1,0 +1,146 @@
+import React from 'react';
+import { AlertTriangle, FileSpreadsheet, FileText } from 'lucide-react';
+import { PendingMonthAlert, SalarySummary } from '../types/payroll';
+
+interface SummaryPanelProps {
+  summary: SalarySummary;
+  pendingAlerts: PendingMonthAlert[];
+  isDemoMode: boolean;
+  onExportPDF: () => void;
+  onExportSheets: () => void;
+  busy: boolean;
+}
+
+export const SummaryPanel: React.FC<SummaryPanelProps> = ({
+  summary,
+  pendingAlerts,
+  isDemoMode,
+  onExportPDF,
+  onExportSheets,
+  busy,
+}) => {
+  return (
+    <div className="space-y-4">
+      {/* Net Salary Focal Card */}
+      <div className="rounded-2xl bg-gradient-to-br from-emerald-600 to-teal-700 p-5 text-white shadow-lg">
+        <div className="flex items-center justify-between text-xs font-semibold text-emerald-100/90">
+          <span>صافي المرتب</span>
+          <span className="font-en">Net Salary</span>
+        </div>
+        <div className="mt-2 flex items-baseline gap-2">
+          <span className="font-num text-3xl sm:text-4xl font-extrabold tracking-tight">
+            {summary.grandTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+          </span>
+          <span className="font-en text-sm font-bold text-emerald-100">EGP</span>
+        </div>
+        <div className="mt-3 pt-3 border-t border-white/15 flex items-center justify-between text-xs text-emerald-50/90">
+          <span>Hourly Rate</span>
+          <span className="font-num font-bold">{summary.hourlyRate.toFixed(2)} EGP/h</span>
+        </div>
+      </div>
+
+      {/* Pending Compensations Alert */}
+      {pendingAlerts.length > 0 && (
+        <div className="rounded-2xl bg-amber-500/10 border border-amber-500/35 p-4 space-y-2">
+          <div className="flex items-center gap-2 text-amber-300 text-xs font-bold">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>تعويضات متبقية في شهور سابقة</span>
+          </div>
+          <div className="space-y-1.5">
+            {pendingAlerts.map((item) => (
+              <div
+                key={item.month}
+                className="flex items-center justify-between text-xs text-slate-200 py-1 border-t border-amber-500/15 first:border-t-0"
+              >
+                <span className="font-num">{item.month}</span>
+                <span className="font-num text-amber-300 font-semibold">
+                  +{item.surplusDays.toFixed(1)}d ({item.surplusValue.toFixed(0)} EGP)
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Financial Breakdown */}
+      <div className="rounded-2xl bg-[#121a2b] border border-slate-800 p-4">
+        <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-800">
+          <h3 className="text-sm font-bold text-white">تفاصيل الصافي</h3>
+          <span className="font-en text-xs text-slate-400">Breakdown</span>
+        </div>
+
+        <div className="divide-y divide-slate-800/80 text-sm">
+          <Row label="الأساسي · Base" value={summary.base.toFixed(0)} />
+          <Row label="إضافي · OT ×2" value={summary.ot2Value.toFixed(0)} tone="text-emerald-400" />
+          <Row label="ليلي · Night ×1.5" value={summary.otNightValue.toFixed(0)} tone="text-violet-400" />
+          <Row label="مكافأة · Bonus" value={summary.bonus.toFixed(0)} />
+          <Row label="بدلات / فائض · Allowances" value={summary.allowances.toFixed(0)} tone="text-teal-400" />
+          <Row
+            label="الخصم الصافي · Deductions"
+            value={summary.netDeductions > 0 ? `-${summary.netDeductions.toFixed(0)}` : '0'}
+            tone="text-rose-400"
+          />
+        </div>
+      </div>
+
+      {/* Hours & Days Balance */}
+      <div className="rounded-2xl bg-[#121a2b] border border-slate-800 p-4">
+        <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-800">
+          <h3 className="text-sm font-bold text-white">رصيد الساعات والأيام</h3>
+          <span className="font-en text-xs text-slate-400">Balance</span>
+        </div>
+
+        <div className="divide-y divide-slate-800/80 text-xs sm:text-sm">
+          <Row label="ساعات ×2" value={`${summary.totX2Hours}h`} />
+          <Row label="ساعات ليلي ×1.5" value={`${summary.totNightHours}h`} />
+          <Row label="Double Paid · عيد" value={`${summary.holidayDaysCount}d`} />
+          <Row label="Friday ×2 · جمعة" value={`${summary.fridayDaysCount}d`} />
+          <Row label="Double · يوم" value={`${summary.doubleWorkDaysCount}d`} />
+          <Row label="إجمالي الأيام الإضافية" value={summary.extraDaysLabel} tone="text-teal-300" />
+          <Row label="قيمة التعويضات · Comp" value={`${summary.compValue.toFixed(0)} EGP`} tone="text-sky-400" />
+          <Row label="إجمالي الخصم قبل التسوية" value={`${summary.rawDeductions.toFixed(0)} EGP`} tone="text-rose-400" />
+          <Row
+            label="صافي الأيام بعد التسوية"
+            value={summary.netDaysLabel}
+            tone={summary.isNetNegative ? 'text-rose-400' : 'text-emerald-400'}
+          />
+        </div>
+      </div>
+
+      {/* Export Actions */}
+      <div className="grid grid-cols-2 gap-2.5">
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onExportPDF}
+          className="min-h-[46px] rounded-xl bg-[#121a2b] hover:bg-slate-800 border border-slate-700 text-slate-100 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <FileText className="w-4 h-4 text-violet-400 shrink-0" />
+          <span>تصدير PDF</span>
+        </button>
+
+        <button
+          type="button"
+          disabled={busy || isDemoMode}
+          onClick={onExportSheets}
+          title={isDemoMode ? 'متاح للحسابات المرتبطة فقط' : 'تصدير إلى Google Sheets'}
+          className="min-h-[46px] rounded-xl bg-[#121a2b] hover:bg-slate-800 border border-slate-700 text-slate-100 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer disabled:opacity-45"
+        >
+          <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>Google Sheets</span>
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const Row: React.FC<{ label: string; value: string; tone?: string }> = ({
+  label,
+  value,
+  tone = 'text-slate-100',
+}) => (
+  <div className="flex items-center justify-between gap-2 py-2.5">
+    <span className="text-slate-300">{label}</span>
+    <span className={`font-num font-bold ${tone}`}>{value}</span>
+  </div>
+);

@@ -1,0 +1,2415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0f19">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Aln Nmer">
+    <title>حاسبة المرتب المطورة - Aln Nmer</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root { 
+            --bg-primary: #0b0f19; 
+            --bg-secondary: #111827; 
+            --accent-primary: #2dd4bf; 
+            --accent-secondary: #14b8a6; 
+            --accent-glow: rgba(45, 212, 191, 0.25);
+            --success: #10b981; 
+            --warning: #f59e0b; 
+            --danger: #ef4444; 
+            --night: #8b5cf6; 
+            --text-primary: #f8fafc; 
+            --text-secondary: #cbd5e1; 
+            --text-muted: #64748b; 
+            --glass-bg: rgba(17, 24, 39, 0.78); 
+            --glass-border: rgba(255, 255, 255, 0.08); 
+            --glass-highlight: rgba(45, 212, 191, 0.22);
+            --input-bg: rgba(9, 13, 22, 0.85); 
+            --input-border: rgba(255, 255, 255, 0.12); 
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-primary); }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 10px; border: 2px solid var(--bg-primary); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-primary); }
+
+        body { 
+            font-family: 'Cairo', sans-serif; 
+            background: var(--bg-primary); 
+            min-height: 100vh; 
+            color: var(--text-primary); 
+            overflow-x: hidden; 
+            line-height: 1.6; 
+        }
+
+        .pattern-bg {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: -2;
+            background-color: #0b0f19;
+            background-image: 
+                radial-gradient(at 10% 10%, rgba(45, 212, 191, 0.12) 0px, transparent 50%),
+                radial-gradient(at 90% 20%, rgba(139, 92, 246, 0.12) 0px, transparent 50%),
+                radial-gradient(at 50% 90%, rgba(16, 185, 129, 0.08) 0px, transparent 50%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+        }
+
+        .pattern-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle at center, transparent 0%, rgba(11, 15, 25, 0.65) 100%);
+            backdrop-filter: blur(2px);
+            z-index: -1;
+        }
+
+        /* مكون الشعار الموحد */
+        .brand-logo-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        .brand-svg-box {
+            filter: drop-shadow(0 8px 18px rgba(0,0,0,0.65));
+            animation: floatLogo 4s ease-in-out infinite;
+        }
+        @keyframes floatLogo {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-5px); }
+        }
+        .brand-title {
+            font-weight: 900;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            margin-top: 6px;
+            background: linear-gradient(135deg, #ffffff 20%, var(--accent-primary) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        /* أزرار تثبيت التطبيق PWA */
+        .btn-install-app {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: #ffffff;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            padding: 8px 16px;
+            border-radius: 14px;
+            font-family: inherit;
+            font-weight: 800;
+            font-size: 0.85rem;
+            cursor: pointer;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            box-shadow: 0 6px 20px rgba(16, 185, 129, 0.35);
+            transition: all 0.25s ease;
+        }
+        .btn-install-app:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.5);
+        }
+        .btn-install-login {
+            width: 100%;
+            height: 2.9em;
+            margin-top: 2px;
+        }
+
+        /* شاشة تسجيل الدخول */
+        .login-screen { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            z-index: 2000; 
+            display: flex; 
+            justify-content: center; 
+            align-items: center; 
+            padding: 1.5rem; 
+            background: linear-gradient(135deg, rgba(11, 15, 25, 0.72), rgba(17, 24, 39, 0.85)),
+                        url('https://lh3.googleusercontent.com/d/1QdClOyS8BZc0YLAts4WsjNBZ2XSvk3YO') no-repeat center center fixed;
+            background-size: cover;
+            overflow-y: auto;
+        }
+
+        .form-card1 {
+            background: linear-gradient(135deg, rgba(45, 212, 191, 0.25), rgba(139, 92, 246, 0.15));
+            padding: 2px;
+            border-radius: 26px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.75), 0 0 30px rgba(45, 212, 191, 0.15);
+            transition: all 0.35s ease;
+            width: 100%;
+            max-width: 440px;
+            margin: auto;
+        }
+        .form-card1:hover {
+            box-shadow: 0 30px 60px -12px rgba(0, 0, 0, 0.85), 0 0 40px rgba(45, 212, 191, 0.28);
+            transform: translateY(-3px);
+        }
+        .form-card2 {
+            border-radius: 24px;
+            background: rgba(15, 23, 42, 0.90);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+        }
+        .login-form {
+            display: flex;
+            flex-direction: column;
+            gap: 13px;
+            padding: 2.2em 2em;
+            border-radius: 24px;
+            text-align: right;
+        }
+        .form-heading {
+            text-align: center;
+            margin-bottom: 0.3em;
+            color: var(--accent-primary);
+            font-size: 1.3em;
+            font-weight: 800;
+        }
+        .form-field {
+            display: flex;
+            align-items: center;
+            gap: 0.75em;
+            border-radius: 14px;
+            padding: 0.82em 1em;
+            background: rgba(9, 13, 22, 0.75);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+            transition: all 0.25s ease;
+        }
+        .form-field:focus-within {
+            border-color: var(--accent-primary);
+            background: rgba(9, 13, 22, 0.95);
+            box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.18), inset 0 2px 4px rgba(0, 0, 0, 0.4);
+        }
+        .input-field {
+            background: none;
+            border: none;
+            outline: none;
+            width: 100%;
+            color: var(--text-primary);
+            font-family: inherit;
+            font-size: 0.95rem;
+        }
+
+        .btn-skew {
+            width: 100%;
+            height: 3.1em;
+            margin-top: 0.4em;
+            background: linear-gradient(135deg, rgba(45, 212, 191, 0.18), rgba(20, 184, 166, 0.08));
+            color: var(--accent-primary);
+            border: 1px solid var(--accent-primary);
+            border-radius: 14px;
+            font-size: 1.05rem;
+            font-weight: 800;
+            font-family: inherit;
+            cursor: pointer;
+            position: relative;
+            z-index: 1;
+            overflow: hidden;
+            transition: all 0.35s ease;
+        }
+        .btn-skew:hover {
+            color: #0b0f19;
+            box-shadow: 0 10px 25px rgba(45, 212, 191, 0.35);
+        }
+        .btn-skew:after {
+            content: "";
+            background: var(--accent-primary);
+            position: absolute;
+            z-index: -1;
+            left: -20%;
+            right: -20%;
+            top: 0;
+            bottom: 0;
+            transform: skewX(-45deg) scale(0, 1);
+            transition: all 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .btn-skew:hover:after {
+            transform: skewX(-45deg) scale(1, 1);
+        }
+
+        .btn-demo {
+            width: 100%;
+            height: 3em;
+            margin-top: 2px;
+            background: rgba(45, 212, 191, 0.05);
+            color: #5eead4;
+            border: 1.5px dashed rgba(45, 212, 191, 0.55);
+            border-radius: 14px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            font-family: inherit;
+            cursor: pointer;
+            transition: all 0.25s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-demo:hover {
+            background: rgba(45, 212, 191, 0.14);
+            border-color: var(--accent-primary);
+            color: #ffffff;
+            transform: translateY(-1px);
+            box-shadow: 0 6px 18px rgba(45, 212, 191, 0.18);
+        }
+
+        .request-access-wrap {
+            text-align: center;
+            margin-top: 4px;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+        }
+        .request-access-link {
+            color: var(--accent-primary);
+            font-weight: 800;
+            text-decoration: underline;
+            text-underline-offset: 4px;
+            cursor: pointer;
+            margin-right: 4px;
+            transition: color 0.2s;
+        }
+        .request-access-link:hover {
+            color: #ffffff;
+        }
+
+        /* نافذة طلب الصلاحية وتعليمات iOS (Modal) */
+        .modal-backdrop {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 8, 15, 0.85);
+            backdrop-filter: blur(8px);
+            z-index: 2500;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .modal-box {
+            background: #111827;
+            border: 1px solid var(--glass-highlight);
+            border-radius: 20px;
+            padding: 1.75rem;
+            width: 100%;
+            max-width: 400px;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+        .modal-box h3 {
+            color: var(--accent-primary);
+            font-size: 1.15rem;
+            font-weight: 800;
+            text-align: center;
+        }
+        .modal-box p {
+            color: var(--text-secondary);
+            font-size: 0.85rem;
+            text-align: center;
+            margin-bottom: 4px;
+            line-height: 1.6;
+        }
+
+        /* شارة وضع التجربة في الهيدر */
+        .demo-banner {
+            background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(45, 212, 191, 0.18));
+            border: 1px dashed var(--warning);
+            color: #fde68a;
+            padding: 6px 14px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            margin-top: 8px;
+            display: none;
+            align-items: center;
+            gap: 8px;
+        }
+
+        /* واجهة التطبيق الرئيسية */
+        .app-container { display: none; }
+        .container { max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem 2.5rem; position: relative; z-index: 1; }
+        
+        .header { 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 1.5rem; 
+            position: relative; 
+            background: var(--glass-bg);
+            border: 1px solid var(--glass-border);
+            border-radius: 22px;
+            padding: 1.25rem 1.5rem;
+            backdrop-filter: blur(16px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.3);
+        }
+        .header h1 { 
+            font-size: clamp(1.35rem, 2.5vw, 1.85rem); 
+            font-weight: 900; 
+            background: linear-gradient(135deg, #ffffff 30%, var(--accent-primary) 100%); 
+            -webkit-background-clip: text; 
+            -webkit-text-fill-color: transparent; 
+            margin-bottom: 0.15rem; 
+        }
+        .header p { color: var(--text-secondary); font-size: 0.85rem; opacity: 0.85; }
+        
+        .header-actions-top {
+            position: absolute;
+            top: 1.25rem;
+            right: 1.25rem;
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .user-badge { 
+            position: absolute; 
+            top: 1.25rem; 
+            left: 1.25rem; 
+            background: rgba(9, 13, 22, 0.75); 
+            border: 1px solid var(--glass-highlight); 
+            padding: 0.45rem 1rem; 
+            border-radius: 50px; 
+            font-size: 0.82rem; 
+            display: flex; 
+            gap: 10px; 
+            align-items: center; 
+            box-shadow: 0 4px 15px rgba(0,0,0,0.25);
+        }
+        .user-badge strong { color: var(--accent-primary); }
+        .btn-logout { 
+            background: rgba(239, 68, 68, 0.15); 
+            border: 1px solid rgba(239, 68, 68, 0.35); 
+            color: #fca5a5; 
+            padding: 2px 10px;
+            border-radius: 20px;
+            cursor: pointer; 
+            font-family: inherit; 
+            font-weight: 700; 
+            font-size: 0.75rem;
+            transition: 0.2s;
+        }
+        .btn-logout:hover { background: var(--danger); color: #fff; }
+        
+        .card { 
+            background: var(--glass-bg); 
+            border: 1px solid var(--glass-border); 
+            border-radius: 20px; 
+            padding: 1.35rem; 
+            backdrop-filter: blur(16px); 
+            -webkit-backdrop-filter: blur(16px); 
+            margin-bottom: 1.25rem; 
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28); 
+            transition: border-color 0.3s ease;
+        }
+        .card:hover { border-color: rgba(255, 255, 255, 0.14); }
+        
+        .card-header { 
+            display: flex; 
+            align-items: center; 
+            justify-content: space-between;
+            gap: 0.6rem; 
+            margin-bottom: 1.1rem; 
+            padding-bottom: 0.75rem; 
+            border-bottom: 1px solid var(--glass-border); 
+        }
+        .card-header h2 {
+            font-size: 1.05rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .settings-row { display: grid; grid-template-columns: 1.8fr 1.2fr; gap: 1.25rem; margin-bottom: 0.25rem; }
+        .config-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.85rem; }
+        .form-group label { display: block; font-size: 0.78rem; font-weight: 600; color: var(--text-secondary); margin-bottom: 0.4rem; }
+        
+        input[type="number"], input[type="month"] { 
+            width: 100%; 
+            background: var(--input-bg); 
+            border: 1px solid var(--input-border); 
+            border-radius: 12px; 
+            padding: 0.65rem 0.85rem; 
+            color: var(--text-primary); 
+            font-family: inherit; 
+            font-size: 0.95rem; 
+            font-weight: 700;
+            outline: none; 
+            transition: all 0.25s ease;
+            box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.5); 
+        }
+        input[type="number"]:focus, input[type="month"]:focus { 
+            border-color: var(--accent-primary); 
+            box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.15), inset 0 2px 5px rgba(0, 0, 0, 0.5);
+        }
+        
+        .hourly-rate {
+            margin-top: 1rem;
+            background: linear-gradient(90deg, rgba(45, 212, 191, 0.12), transparent);
+            border-right: 3px solid var(--accent-primary);
+            padding: 0.6rem 1rem;
+            border-radius: 10px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .buttons-container {
+            display: flex;
+            flex-direction: row;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--input-bg);
+            padding: 12px;
+            border-radius: 14px;
+            border: 1px solid var(--glass-border);
+            margin-top: 12px;
+            direction: rtl;
+        }
+
+        .custom-btn {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            border: 1px solid rgba(255,255,255,0.12);
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0px 4px 12px rgba(0, 0, 0, 0.35);
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            overflow: hidden;
+            position: relative;
+            font-family: 'Cairo', sans-serif;
+            flex-shrink: 0;
+        }
+
+        .custom-btn .svgIcon {
+            width: 18px;
+            height: 18px;
+            transition: all 0.3s ease;
+        }
+
+        .custom-btn .svgIcon path { fill: white; }
+
+        .custom-btn::before {
+            position: absolute;
+            top: -20px;
+            content: attr(data-text);
+            color: white;
+            transition: all 0.3s ease;
+            font-size: 2px;
+            white-space: nowrap;
+        }
+
+        .custom-btn:hover {
+            width: 170px;
+            border-radius: 12px;
+            transform: translateY(-2px);
+        }
+
+        .custom-btn:hover .svgIcon {
+            transform: translateY(150%);
+            opacity: 0;
+        }
+
+        .custom-btn:hover::before {
+            font-size: 13px;
+            opacity: 1;
+            transform: translateY(31px);
+        }
+
+        .btn-orange { background: linear-gradient(135deg, #f59e0b, #d97706); }
+        .btn-purple { background: linear-gradient(135deg, #6366f1, #4f46e5); }
+        .btn-red    { background: linear-gradient(135deg, #ef4444, #dc2626); }
+        .btn-green  { background: linear-gradient(135deg, #10b981, #059669); }
+        .btn-gray   { background: linear-gradient(135deg, #475569, #334155); }
+
+        /* محدد الوردية */
+        .shift-container { 
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.25rem; 
+            padding-bottom: 1rem;
+            border-bottom: 1px solid var(--glass-border);
+        }
+        .shift-label-title {
+            font-size: 1rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .shift-selector { 
+            display: inline-flex; 
+            background: var(--input-bg); 
+            border-radius: 14px; 
+            padding: 5px; 
+            border: 1px solid var(--input-border); 
+            gap: 6px; 
+        }
+        .shift-btn { 
+            padding: 8px 20px; 
+            border-radius: 10px; 
+            border: none; 
+            background: transparent; 
+            color: var(--text-secondary); 
+            cursor: pointer; 
+            font-family: inherit; 
+            font-weight: 700; 
+            font-size: 0.85rem; 
+            transition: all 0.25s ease; 
+            display: flex; 
+            align-items: center; 
+            gap: 6px; 
+        }
+        .shift-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
+        .shift-btn.active { color: white; transform: translateY(-1px); }
+        .shift-btn.morning.active { background: linear-gradient(135deg, #f59e0b, #d97706); box-shadow: 0 4px 14px rgba(245, 158, 11, 0.35); }
+        .shift-btn.night.active { background: linear-gradient(135deg, #8b5cf6, #6d28d9); box-shadow: 0 4px 14px rgba(139, 92, 246, 0.35); }
+        .shift-btn.overnight.active { background: linear-gradient(135deg, #3b82f6, #1d4ed8); box-shadow: 0 4px 14px rgba(59, 130, 246, 0.35); }
+
+        /* تقويم الأيام 26 - 25 */
+        .calendar-grid { 
+            display: grid; 
+            grid-template-columns: repeat(7, 1fr); 
+            gap: 0.65rem; 
+        }
+        .day-cell { 
+            background: linear-gradient(160deg, rgba(15, 23, 42, 0.85), rgba(9, 13, 22, 0.95)); 
+            border: 1px solid rgba(255, 255, 255, 0.08); 
+            border-radius: 14px; 
+            min-height: 108px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: stretch; 
+            padding: 8px; 
+            cursor: pointer; 
+            position: relative; 
+            overflow: hidden; 
+            transition: all 0.22s ease; 
+        }
+        .day-cell:hover { 
+            border-color: var(--accent-primary); 
+            transform: translateY(-3px); 
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4), 0 0 12px rgba(45, 212, 191, 0.15);
+        }
+        .day-cell.has-entries {
+            border-color: rgba(45, 212, 191, 0.28);
+            background: linear-gradient(160deg, rgba(20, 30, 55, 0.9), rgba(9, 13, 22, 0.95));
+        }
+        .day-cell.is-today {
+            border: 2px solid var(--accent-primary);
+            box-shadow: 0 0 16px rgba(45, 212, 191, 0.22);
+        }
+        .today-tag {
+            font-size: 0.58rem;
+            background: rgba(45, 212, 191, 0.2);
+            color: var(--accent-primary);
+            padding: 0px 5px;
+            border-radius: 4px;
+            font-weight: 800;
+        }
+        .day-header { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            margin-bottom: 6px; 
+            padding-bottom: 4px; 
+            border-bottom: 1px dashed rgba(255, 255, 255, 0.08);
+        }
+        .day-date { font-size: 0.95rem; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 4px; }
+        .day-name { font-size: 0.68rem; font-weight: 600; color: var(--text-muted); background: rgba(255,255,255,0.04); padding: 1px 6px; border-radius: 6px; }
+        .day-month-label { 
+            font-size: 0.65rem; 
+            color: #0b0f19; 
+            background: var(--accent-primary);
+            padding: 0 5px;
+            border-radius: 4px;
+            font-weight: 800;
+        }
+
+        .entry-list { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+        .entry-badge { 
+            font-size: 0.67rem; 
+            padding: 3px 6px; 
+            border-radius: 6px; 
+            color: white; 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            font-weight: 700; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.25);
+        }
+        .entry-badge-del {
+            cursor: pointer;
+            margin-right: 4px;
+            padding: 0 4px;
+            border-radius: 4px;
+            font-size: 0.72rem;
+            line-height: 1.1;
+            background: rgba(0, 0, 0, 0.25);
+            color: #fff;
+            transition: 0.15s;
+        }
+        .entry-badge-del:hover {
+            background: var(--danger);
+            transform: scale(1.15);
+        }
+        .entry-badge.morning { background: linear-gradient(90deg, #f59e0b, #d97706); }
+        .entry-badge.night { background: linear-gradient(90deg, #8b5cf6, #6d28d9); }
+        .entry-badge.overnight { background: linear-gradient(90deg, #3b82f6, #2563eb); }
+        .entry-badge.deduct { background: linear-gradient(90deg, #ef4444, #b91c1c); }
+        .entry-badge.comp { background: linear-gradient(90deg, #0ea5e9, #0284c7); }
+        .entry-badge.holiday { background: linear-gradient(90deg, #10b981, #059669); }
+        .entry-badge.friday { background: linear-gradient(90deg, #059669, #047857); }
+        .entry-badge.doublework { background: linear-gradient(90deg, #14b8a6, #0d9488); }
+        .entry-badge.dayoff { background: linear-gradient(90deg, #fbbf24, #f59e0b); color: #0f172a; font-weight: 800; }
+        .entry-badge.comment-badge { 
+            background: rgba(30, 41, 59, 0.95); 
+            border-right: 3px solid var(--accent-primary); 
+            color: #e2e8f0; 
+            font-weight: 600; 
+            white-space: normal; 
+            line-height: 1.3; 
+            font-size: 0.64rem; 
+        }
+
+        /* --- أقسام أزرار الإضافي التفاعلية --- */
+        .ot-types-grid { 
+            display: grid; 
+            grid-template-columns: 1fr 1fr 1.25fr; 
+            gap: 1.25rem; 
+        }
+
+        .section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            background: rgba(9, 13, 22, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            padding: 1.1rem;
+            border-radius: 16px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            color: #ffffff;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+            padding-bottom: 8px;
+        }
+
+        .section-header h3 {
+            font-size: 0.98rem;
+            font-weight: 800;
+            margin: 0;
+        }
+
+        .theme-green {
+            --theme-color: #10b981;
+            --theme-glow: rgba(16, 185, 129, 0.25);
+            border-top: 3px solid #10b981;
+        }
+
+        .theme-purple {
+            --theme-color: #8b5cf6;
+            --theme-glow: rgba(139, 92, 246, 0.25);
+            border-top: 3px solid #8b5cf6;
+        }
+
+        .theme-cyan {
+            border-top: 3px solid var(--accent-primary);
+        }
+
+        .button-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 100%;
+        }
+
+        .span-2 {
+            grid-column: span 1;
+        }
+
+        .time-button {
+            position: relative;
+            width: 100%;
+            height: 54px;
+            border-radius: 12px;
+            background: rgba(17, 24, 39, 0.9);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 3px;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            cursor: pointer;
+            transition: all 0.25s ease;
+            overflow: hidden;
+            user-select: none;
+        }
+
+        .time-button:hover {
+            transform: translateY(-2px);
+            background: rgba(30, 41, 59, 0.95);
+            border-color: var(--theme-color);
+            box-shadow: 0 6px 16px var(--theme-glow);
+        }
+
+        .time-button.active {
+            border-color: var(--theme-color);
+            background: linear-gradient(145deg, rgba(255,255,255,0.12), var(--theme-glow));
+            box-shadow: 0 0 15px var(--theme-glow);
+            transform: scale(1.03);
+        }
+
+        .time-button .icon {
+            width: 16px;
+            height: 16px;
+            stroke: var(--theme-color);
+            transition: transform 0.3s ease;
+            z-index: 2;
+        }
+
+        .time-button:hover .icon {
+            transform: rotate(90deg) scale(1.1);
+        }
+
+        .button-text {
+            font-size: 0.8rem;
+            font-weight: 800;
+            color: var(--text-primary);
+            z-index: 2;
+            white-space: nowrap;
+        }
+
+        /* أزرار الحضور والغياب والتعويضات */
+        .ot-btn:not(.time-button) { 
+            padding: 0.5rem 0.3rem; 
+            border: 1px solid var(--input-border); 
+            border-radius: 10px; 
+            background: rgba(17, 24, 39, 0.9); 
+            color: var(--text-primary); 
+            font-family: inherit; 
+            font-size: 0.75rem; 
+            font-weight: 700;
+            cursor: pointer; 
+            text-align: center; 
+            transition: all 0.2s ease; 
+        }
+        .ot-btn:not(.time-button):hover { 
+            background: rgba(255, 255, 255, 0.1); 
+            transform: translateY(-1px);
+        }
+        .ot-btn:not(.time-button).active { 
+            transform: scale(1.03); 
+            background: rgba(45, 212, 191, 0.2); 
+            border-color: var(--accent-primary) !important; 
+            box-shadow: 0 0 12px rgba(45, 212, 191, 0.3);
+        }
+        
+        .sub-title { 
+            font-size: 0.78rem; 
+            font-weight: 700;
+            color: var(--text-secondary); 
+            margin: 6px 0 2px 0; 
+            border-right: 3px solid var(--accent-primary); 
+            padding-right: 8px; 
+        }
+
+        /* قسم النتائج والملخص */
+        .summary-row { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 1.25rem; }
+        .results-breakdown { margin-bottom: 1.25rem; }
+        .result-row { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center;
+            padding: 0.65rem 0.95rem; 
+            background: rgba(9, 13, 22, 0.65); 
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px; 
+            margin-bottom: 0.5rem; 
+            font-size: 0.88rem; 
+            font-weight: 600;
+            transition: background 0.2s;
+        }
+        .result-row:hover { background: rgba(9, 13, 22, 0.9); }
+        .result-row span:last-child { font-weight: 800; font-size: 0.95rem; }
+
+        .grand-total-wrap {
+            background: linear-gradient(135deg, #059669 0%, #10b981 50%, #0d9488 100%);
+            border-radius: 16px;
+            padding: 1.25rem;
+            text-align: center;
+            box-shadow: 0 10px 25px rgba(16, 185, 129, 0.3);
+            position: relative;
+            overflow: hidden;
+        }
+        .grand-total-label {
+            font-size: 0.85rem;
+            color: rgba(255, 255, 255, 0.9);
+            font-weight: 700;
+            margin-bottom: 4px;
+        }
+        .grand-total { 
+            font-weight: 900; 
+            font-size: 2rem; 
+            color: #ffffff;
+            letter-spacing: 1px;
+            line-height: 1.2;
+        }
+        .grand-total::after {
+            content: " ج.م";
+            font-size: 1rem;
+            font-weight: 700;
+        }
+        
+        @media (max-width: 1100px) { 
+            .ot-types-grid { grid-template-columns: 1fr; } 
+        }
+        @media (max-width: 900px) { 
+            .settings-row, .summary-row { grid-template-columns: 1fr; } 
+            .calendar-grid { grid-template-columns: repeat(4, 1fr); }
+            .user-badge, .header-actions-top { position: static; margin-top: 10px; }
+        }
+        @media (max-width: 550px) {
+            .config-grid { grid-template-columns: repeat(2, 1fr); }
+            .calendar-grid { grid-template-columns: repeat(2, 1fr); }
+            .shift-container { justify-content: center; text-align: center; }
+        }
+        
+        .pending-alert-card { border-color: rgba(245, 158, 11, 0.45); background: rgba(245, 158, 11, 0.1); }
+        .pending-alert-row { display: flex; justify-content: space-between; padding: 0.6rem 0.85rem; background: rgba(245, 158, 11, 0.15); border-radius: 10px; margin-bottom: 0.4rem; font-size: 0.85rem; }
+
+        /* شاشة التحميل الحركية */
+        .loading-overlay { 
+            position: fixed; 
+            top: 0; 
+            left: 0; 
+            width: 100%; 
+            height: 100%; 
+            background: rgba(11, 15, 25, 0.92); 
+            backdrop-filter: blur(14px);
+            z-index: 3000; 
+            display: none; 
+            justify-content: center; 
+            align-items: center; 
+            flex-direction: column; 
+            gap: 24px;
+        }
+
+        .loader {
+            --size: 200px;
+            --duration: 2.2s;
+            --background: linear-gradient(0deg, rgba(45, 212, 191, 0.1) 0%, rgba(184, 20, 20, 0.2) 100%);
+            height: var(--size);
+            aspect-ratio: 1;
+            position: relative;
+        }
+
+        .loader .box {
+            position: absolute;
+            background: var(--background);
+            border-radius: 50%;
+            border-top: 1px solid rgba(45, 212, 191, 0.8);
+            box-shadow: rgba(0, 0, 0, 0.3) 0px 10px 10px 0px;
+            backdrop-filter: blur(5px);
+            animation: ripple var(--duration) infinite ease-in-out;
+        }
+
+        .loader .box:nth-child(1) { inset: 38%; z-index: 99; }
+        .loader .box:nth-child(2) { inset: 28%; z-index: 98; border-color: rgba(45, 212, 191, 0.6); animation-delay: 0.2s; }
+        .loader .box:nth-child(3) { inset: 18%; z-index: 97; border-color: rgba(45, 212, 191, 0.4); animation-delay: 0.4s; }
+        .loader .box:nth-child(4) { inset: 8%; z-index: 96; border-color: rgba(45, 212, 191, 0.3); animation-delay: 0.6s; }
+        .loader .box:nth-child(5) { inset: 0%; z-index: 95; border-color: rgba(45, 212, 191, 0.15); animation-delay: 0.8s; }
+
+        .loader .logo {
+            position: absolute;
+            inset: 0;
+            display: grid;
+            place-content: center;
+            padding: 22%;
+        }
+        .loader .logo svg { width: 100%; height: 100%; }
+
+        @keyframes ripple {
+            0% { transform: scale(1); box-shadow: rgba(0, 0, 0, 0.3) 0px 10px 10px 0px; }
+            50% { transform: scale(1.22); box-shadow: rgba(45, 212, 191, 0.35) 0px 20px 25px 0px; }
+            100% { transform: scale(1); box-shadow: rgba(0, 0, 0, 0.3) 0px 10px 10px 0px; }
+        }
+
+        #loadingText {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #ffffff;
+            text-shadow: 0 2px 8px rgba(0,0,0,0.6);
+        }
+    </style>
+</head>
+<body>
+    <!-- قالب SVG للشعار -->
+    <svg style="display:none;">
+        <defs>
+            <linearGradient id="brandArmGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#b81414" />
+                <stop offset="40%" stop-color="#8a0303" />
+                <stop offset="100%" stop-color="#4d0101" />
+            </linearGradient>
+            <filter id="brandFilter" x="-20%" y="-20%" width="140%" height="140%">
+                <feDropShadow dx="2" dy="4" stdDeviation="3" flood-color="#000" flood-opacity="0.4" />
+            </filter>
+            <g id="brandBlade">
+                <path d="M 0,0 L 95,0 Q 115,0 115,20 L 115,35 Q 115,45 105,45 L -25,45 Z" fill="url(#brandArmGrad)" stroke="#260000" stroke-width="3" filter="url(#brandFilter)" />
+            </g>
+            <g id="brandFullGraphic">
+                <g>
+                    <g transform="rotate(0) translate(0, -95)"><use href="#brandBlade" /></g>
+                    <g transform="rotate(60) translate(0, -95)"><use href="#brandBlade" /></g>
+                    <g transform="rotate(120) translate(0, -95)"><use href="#brandBlade" /></g>
+                    <g transform="rotate(180) translate(0, -95)"><use href="#brandBlade" /></g>
+                    <g transform="rotate(240) translate(0, -95)"><use href="#brandBlade" /></g>
+                    <g transform="rotate(300) translate(0, -95)"><use href="#brandBlade" /></g>
+                </g>
+                <polygon points="0,-92 80,-46 80,46 0,92 -80,46 -80,-46" fill="#ffffff" stroke="#4d0101" stroke-width="5" stroke-linejoin="round" />
+                <text x="0" y="32" font-family="'Arial', sans-serif" font-size="115" font-weight="900" text-anchor="middle" fill="#8a0303" stroke="#3d0000" stroke-width="2.5">A</text>
+            </g>
+        </defs>
+    </svg>
+
+    <!-- الخلفية الهندسية -->
+    <div class="pattern-bg"></div>
+    <div class="pattern-overlay"></div>
+
+    <!-- شاشة التحميل -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loader">
+            <div class="box">
+                <div class="logo">
+                    <svg viewBox="-250 -250 500 500">
+                        <use href="#brandFullGraphic" />
+                    </svg>
+                </div>
+            </div>
+            <div class="box"></div>
+            <div class="box"></div>
+            <div class="box"></div>
+            <div class="box"></div>
+        </div>
+        <div id="loadingText">جاري الاتصال بالنظام...</div>
+    </div>
+
+    <!-- نافذة طلب صلاحية دخول (Request Access Modal) -->
+    <div class="modal-backdrop" id="requestModal">
+        <div class="modal-box">
+            <h3>طلب صلاحية دخول للنظام</h3>
+            <p>أدخل بياناتك لإرسال طلب تفعيل حساب جديد إلى الإدارة</p>
+            <div class="form-field">
+                <input id="reqFullName" placeholder="الاسم بالكامل" class="input-field" type="text" />
+            </div>
+            <div class="form-field">
+                <input id="reqUsername" placeholder="اسم المستخدم المقترح" class="input-field" type="text" />
+            </div>
+            <div class="form-field">
+                <input id="reqPhone" placeholder="رقم الهاتف / واتساب للتواصل" class="input-field" type="tel" />
+            </div>
+            <button class="btn-skew" id="submitRequestBtn" type="button">إرسال الطلب</button>
+            <button class="btn-demo" id="closeRequestBtn" type="button" style="border-style:solid; border-color:rgba(255,255,255,0.15); color:#94a3b8;">إغلاق</button>
+        </div>
+    </div>
+
+    <!-- نافذة تعليمات التثبيت على iOS (iPhone / iPad) -->
+    <div class="modal-backdrop" id="iosInstallModal">
+        <div class="modal-box">
+            <h3>📲 تثبيت التطبيق على iPhone</h3>
+            <p>لتثبيت التطبيق على شاشتك الرئيسية في نظام iOS:</p>
+            <div style="background: rgba(9, 13, 22, 0.7); padding: 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); font-size: 0.85rem; line-height: 1.8;">
+                <div>1. اضغط على زر <strong>المشاركة (Share ⬆️)</strong> في أسفل متصفح Safari.</div>
+                <div>2. مرر للأسفل واختر <strong>إضافة إلى الصفحة الرئيسية (Add to Home Screen ➕)</strong>.</div>
+                <div>3. اضغط على <strong>إضافة (Add)</strong> في الأعلى.</div>
+            </div>
+            <button class="btn-skew" id="closeIosModalBtn" type="button">فهمت</button>
+        </div>
+    </div>
+
+    <!-- شاشة تسجيل الدخول -->
+    <div class="login-screen" id="loginScreen">
+        <div class="form-card1">
+            <div class="form-card2">
+                <form class="login-form" onsubmit="event.preventDefault();">
+                    <div class="brand-logo-wrap" style="margin-bottom: 6px;">
+                        <div class="brand-svg-box" style="width: 82px; height: 82px;">
+                            <svg viewBox="-250 -250 500 500" style="width:100%; height:100%; overflow:visible;">
+                                <use href="#brandFullGraphic" />
+                            </svg>
+                        </div>
+                        <div class="brand-title" style="font-size: 1.2rem;">Aln Nmer</div>
+                    </div>
+                    <p class="form-heading">تسجيل دخول الموظفين</p>
+
+                    <div class="form-field">
+                        <input required id="loginUser" placeholder="اسم المستخدم (مطابق لجدول Users)" class="input-field" type="text" />
+                    </div>
+
+                    <div class="form-field">
+                        <input required id="loginPass" placeholder="كلمة المرور" class="input-field" type="password" />
+                    </div>
+
+                    <button class="btn-skew" id="loginBtn" type="button">دخول النظام</button>
+
+                    <!-- زر تثبيت التطبيق في شاشة الدخول -->
+                    <button class="btn-install-app btn-install-login pwa-install-trigger" type="button">
+                        <span>📲</span>
+                        <span>تثبيت التطبيق على الجهاز (Install App)</span>
+                    </button>
+
+                    <!-- زر التجربة المجانية ببيانات جاهزة -->
+                    <button class="btn-demo" id="demoBtn" type="button">
+                        <span>🚀</span>
+                        <span>تجربة العرض التوضيحي — بيانات تجريبية</span>
+                    </button>
+
+                    <!-- رابط طلب حساب جديد -->
+                    <div class="request-access-wrap">
+                        <span>ليس لديك حساب؟</span>
+                        <span class="request-access-link" id="openRequestBtn">اطلب صلاحية دخول</span>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- واجهة التطبيق الرئيسية -->
+    <div class="app-container" id="appContainer">
+        <div class="container">
+            <header class="header">
+                <div class="header-actions-top">
+                    <button class="btn-install-app pwa-install-trigger" type="button">
+                        <span>📲</span>
+                        <span>تثبيت التطبيق</span>
+                    </button>
+                </div>
+
+                <div class="brand-logo-wrap" style="margin-bottom: 6px;">
+                    <div class="brand-svg-box" style="width: 60px; height: 60px;">
+                        <svg viewBox="-250 -250 500 500" style="width:100%; height:100%; overflow:visible;">
+                            <use href="#brandFullGraphic" />
+                        </svg>
+                    </div>
+                    <div class="brand-title" style="font-size: 0.9rem; margin-top: 2px;">Aln Nmer</div>
+                </div>
+                <h1>حاسبة المرتب الاحترافية</h1>
+                <p>نظام 26-25 | إدخالات متعددة ومرونة كاملة في إدارة الورديات</p>
+                <div class="demo-banner" id="demoBanner">
+                    <span>🧪 أنت الآن في وضع المعاينة التجريبية (بيانات افتراضية جاهزة للتجربة ولا تؤثر على الشيت السحابي)</span>
+                </div>
+                <div class="user-badge">
+                    <span>👤 الموظف: <strong id="activeUserLabel">-</strong></span>
+                    <button class="btn-logout" id="logoutBtn">خروج</button>
+                </div>
+            </header>
+
+            <main class="main-content">
+                <section class="card pending-alert-card" id="pendingAlertCard" style="display:none;">
+                    <div class="card-header"><h2>⚠️ تنبيه: تعويضات كبيرة معلّقة في شهور سابقة</h2></div>
+                    <div id="pendingAlertContent"></div>
+                    <small style="color:var(--text-secondary); display:block; margin-top:6px; font-size:0.75rem;">كل شهر محسوب بشكل منفصل تمامًا — التنبيه ده للعِلم فقط ومش بيدمج بيانات الشهور مع بعض.</small>
+                </section>
+
+                <div class="settings-row">
+                    <section class="card config-card">
+                        <div class="card-header"><h2>⚙️ الإعدادات الأساسية للراتب</h2></div>
+                        <div class="config-grid">
+                            <div class="form-group"><label>الراتب الأساسي</label><input type="number" id="baseSalary" value="6484"></div>
+                            <div class="form-group"><label>أيام العمل</label><input type="number" id="workDays" value="26"></div>
+                            <div class="form-group"><label>ساعات/يوم</label><input type="number" id="workHours" value="8"></div>
+                            <div class="form-group"><label>المكافأة الثابتة</label><input type="number" id="bonus" value="300"></div>
+                        </div>
+                        <div class="hourly-rate">
+                            <span>سعر الساعة المحسوب تلقائياً:</span>
+                            <span><strong id="hourlyRate" style="color:var(--accent-primary); font-size: 1.1rem;">31.17</strong> جنيه / ساعة</span>
+                        </div>
+                    </section>
+
+                    <section class="card month-card">
+                        <div class="card-header">
+                            <h2>📅 شهر القبض والمزامنة</h2>
+                            <small style="color:var(--text-muted); font-size:0.72rem;">نهاية الفترة (يوم 25)</small>
+                        </div>
+                        <div class="month-selector">
+                            <input type="month" id="selectedMonth">
+                        </div>
+
+                        <div class="buttons-container">
+                            <button class="custom-btn btn-orange" id="cloudSaveBtn" data-text="حفظ في الشيت" title="حفظ في الشيت" type="button">
+                                <svg viewBox="0 0 640 512" class="svgIcon"><path d="M144 480C64.5 480 0 415.5 0 336c0-62.8 40.2-116.2 96.2-135.9c-.1-2.7-.2-5.4-.2-8.1c0-88.4 71.6-160 160-160c59.3 0 111 32.2 138.7 80.2C409.9 102 428.3 96 448 96c53 0 96 43 96 96c0 12.2-2.3 23.8-6.4 34.6C596 238.4 640 290.1 640 352c0 70.7-57.3 128-128 128H144z"/></svg>
+                            </button>
+
+                            <button class="custom-btn btn-purple" id="cloudLoadBtn" data-text="استيراد من الشيت" title="استيراد من الشيت" type="button">
+                                <svg viewBox="0 0 640 512" class="svgIcon"><path d="M144 480C64.5 480 0 415.5 0 336c0-62.8 40.2-116.2 96.2-135.9c-.1-2.7-.2-5.4-.2-8.1c0-88.4 71.6-160 160-160c59.3 0 111 32.2 138.7 80.2C409.9 102 428.3 96 448 96c53 0 96 43 96 96c0 12.2-2.3 23.8-6.4 34.6C596 238.4 640 290.1 640 352c0 70.7-57.3 128-128 128H144zm79-167l80 80c9.4 9.4 24.6 9.4 33.9 0l80-80c9.4-9.4 9.4-24.6 0-33.9s-24.6-9.4-33.9 0l-39 39V184c0-13.3-10.7-24-24-24s-24 10.7-24 24v134.1l-39-39c-9.4-9.4-24.6-9.4-33.9 0s-9.4 24.6 0 33.9z"/></svg>
+                            </button>
+
+                            <button class="custom-btn btn-red" id="clearBtn" data-text="مسح محلي للكل" title="مسح محلي للكل" type="button">
+                                <svg viewBox="0 0 448 512" class="svgIcon"><path d="M135.2 17.7L128 32H32C14.3 32 0 46.3 0 64S14.3 96 32 96H416c17.7 0 32-14.3 32-32s-14.3-32-32-32H320l-7.2-14.3C307.4 6.8 296.3 0 284.2 0H163.8c-12.1 0-23.2 6.8-28.6 17.7zM416 128H32L53.2 467c1.6 25.3 22.6 45 47.9 45H346.9c25.3 0 46.3-19.7 47.9-45L416 128z"/></svg>
+                            </button>
+
+                            <button class="custom-btn btn-purple" id="pdfExportBtn" data-text="تصدير PDF" title="تصدير PDF" type="button">
+                                <svg viewBox="0 0 384 512" class="svgIcon"><path d="M181.9 256.1c-5-16-4.9-46.9-2-46.98.4 0 .9 .3 1.4 .9 3.8 4.1 6.3 12.8 7.3 22.8-1.4 8.7-4.1 16.5-6.7 23.2zm-22.1 71.8c-12.2 18.2-26 31.5-35.3 35.3-2.1 .9-4 .4-4.5-1.1-.3-1 .2-2.7 1.4-5.3 4.2-9 13.5-18.7 38.4-28.9zm-4.3-13.7c1.5-3 3-5.9 4.6-8.7 10.9-19.1 22.6-33.8 31.9-42.6 2.3-2.2 4.6-4.3 6.9-6.3-1.6-11.4-2.8-23.3-3.7-34-1.2-13.6-2.2-27.1-2.9-40.4-14.4 2.8-28.8 9.9-42.8 21.2-15 12.1-28.5 28.5-38.3 46.5-8.8 16.1-15.6 34.6-16.1 48-.1 3.5 .7 6.4 2.3 8.3 2.1 2.5 5.7 3.3 10.1 2.4 8.4-1.7 18.6-8.7 30.6-21.7 10.8-11.7 22.3-25.7 34.3-41.9 1-1.3 2.1-2.7 3.1-4zm150.3 6c-1.3-1.2-3.4-1.9-6.3-2-8.3-.3-21.8 1.9-38.1 6.5 13.9 10.8 24.8 18.6 30.6 22 1.4 .8 2.7 1.5 3.9 1.9 2.5 .8 4.7 .8 6 .2 1.5-.7 2.3-2.2 2.3-4.2-.1-2.8-1.4-6-8.4-24.4zm-48.4-44.5c12.2-6.5 24.5-11.8 35.8-15.3 13.7-4.2 25.5-6 33.3-5 5.5 .7 9.7 2.9 12.3 6.5 2.1 2.8 3.3 6.1 3.5 9.8 .4 6.7-2.6 13.1-9.2 19.3-8.8 8.4-23.6 14-41.7 15.8-15.6 1.6-32.9-1-50.6-7.4-12.7-4.6-25-10.4-36.1-16.5 14.8-13.5 28.6-28.9 40.5-44.6l-1.3-34.7c-5.7-1.1-11.2-1.9-16.5-2.2-5.4-.4-10.7-.5-16-.2-10 16-20.9 31.9-32.5 47.1 12 18.4 25.2 38 38.6 57 14.6 20.8 28.3 43.1 39.8 65.5 15.6-3.8 31-9.5 45-16.6 30-15.3 35.6-32.2 35.2-38.3-.3-4.6-2.8-9.4-7.4-14.3-5.5-5.9-13.2-10.5-22.3-13.2-15.9-4.8-35.4-4-56.3 2.1 18.4-25 36.4-50.6 52.8-76 13.6-21.2 26-42.6 36.1-63.5zM384 121.9v358.1c0 17.7-14.3 32-32 32H32c-17.7 0-32-14.3-32-32V32C0 14.3 14.3 0 32 0h243.9c8.5 0 16.6 3.4 22.6 9.4l76.1 76.1c6 6 9.4 14.1 9.4 22.6zM111.8 385.4c17.5-21.2 34.6-39.7 51-54.8-8.1-14.5-16.5-30-24.8-46.1-16.5-32.2-31-64.8-41.6-95.6-6.4-18.4-11.4-35.1-14.5-49.4-4-18.2-1.2-30.7 7.7-36.2 6.7-4.1 16-3.5 26.6 1.7 15.5 7.6 28 22.3 35.6 42.1 6.5 16.9 10.6 36.3 12.2 56.6 4.7 60.1 8 116.3 8 168v18.7c26.6-4.5 54.8-12.7 82.8-23.7 20.4-8 40.5-17.7 59.3-28.7 13.8-8.1 22.3-15.9 24.3-22.5 1.7-5.5 .5-11.5-3.6-17.4-5.3-7.6-14.1-13-25-15.7-18.4-4.5-43.1-2.9-70.9 4.3-14.1 3.7-28 8.6-41.2 14.6l-50.2-22.5c22.1-27.1 42.4-55.8 59.5-85.1 11-18.8 20.6-38.3 28.5-57.8 7.3-18.1 12.8-35.6 16.1-51.5 2.8-13.6 2-26-2.5-35.9-6-13.2-18-19.6-33.8-18.1-18.5 1.7-36.9 10.5-53.7 25.6-15.4 13.9-29.3 31.8-40.8 52.8-15.4 28.2-27.3 58-34.9 88.3-4.5 18-7.7 36.3-9.4 54.1 15 15 31.2 29.3 48.2 42.5 1.4-5.2 3.1-10.4 5-15.6zm132.5-181.7c-4.4 17.5-12.5 35.1-23.2 51.5-10.5 16-23.1 31.2-36.8 44.8 13.1-17.5 24.4-36.5 33.4-56.7 8.3-18.6 14.8-38 18.9-57.6-5.4 6-10.1 12-12.3 18z"/></svg>
+                            </button>
+
+                            <button class="custom-btn btn-green" id="excelExportBtn" data-text="تصدير إلى جداول جوجل" title="تصدير إلى جداول جوجل" type="button">
+                                <svg viewBox="0 0 512 512" class="svgIcon"><path d="M64 0C28.7 0 0 28.7 0 64V448c0 35.3 28.7 64 64 64H448c35.3 0 64-28.7 64-64V64c0-35.3-28.7-64-64-64H64zm96 320h64v64H160V320zm64-64H160V192h64v64zm64 64h64v64H288V320zm64-64H288V192h64v64z"/></svg>
+                            </button>
+
+                            <button class="custom-btn btn-gray" id="backupExportBtn" data-text="نسخة احتياطية محلي" title="نسخة احتياطية محلي" type="button">
+                                <svg viewBox="0 0 448 512" class="svgIcon"><path d="M433.9 129.9l-83.9-83.9A48 48 0 0 0 316.1 32H48C21.5 32 0 53.5 0 80v352c0 26.5 21.5 48 48 48h352c26.5 0 48-21.5 48-48V163.9a48 48 0 0 0 -14.1-34zM224 416c-35.3 0-64-28.7-64-64s28.7-64 64-64s64 28.7 64 64s-28.7 64-64 64zm96-304.5V212c0 6.6-5.4 12-12 12H76c-6.6 0-12-5.4-12-12V108c0-6.6 5.4-12 12-12h228.5c3.2 0 6.2 1.3 8.5 3.5l3 3c2.2 2.2 3.5 5.3 3.5 8.5z"/></svg>
+                            </button>
+
+                            <button class="custom-btn btn-gray" id="backupImportBtn" data-text="استيراد احتياطية" title="استيراد احتياطية" type="button">
+                                <svg viewBox="0 0 512 512" class="svgIcon"><path d="M288 109.3V352c0 17.7-14.3 32-32 32s-32-14.3-32-32V109.3l-73.4 73.4c-12.5 12.5-32.8 12.5-45.3 0s-12.5-32.8 0-45.3l128-128c12.5-12.5 32.8-12.5 45.3 0l128 128c12.5 12.5 12.5 32.8 0 45.3s-32.8 12.5-45.3 0L288 109.3zM64 352H192c0 35.3 28.7 64 64 64s64-28.7 64-64H448c35.3 0 64 28.7 64 64v32c0 35.3-28.7 64-64 64H64c-35.3 0-64-28.7-64-64V416c0-35.3 28.7-64 64-64z"/></svg>
+                            </button>
+                            <input type="file" id="backupFileInput" accept="application/json" style="display:none;">
+                        </div>
+                    </section>
+                </div>
+
+                <!-- لوحة التحكم في الورديات والبنود -->
+                <section class="card ot-types-card">
+                    <div class="shift-container">
+                        <div class="shift-label-title">
+                            <span>🛠️ لوحة إدخال الساعات والبنود</span>
+                            <small style="color:var(--text-muted); font-weight:normal; font-size:0.78rem;">(اختر الوردية ثم البند، ثم اضغط على اليوم في الجدول)</small>
+                        </div>
+                        <div class="shift-selector">
+                            <button class="shift-btn morning active" data-shift="morning">🌁 صباحي</button>
+                            <button class="shift-btn night" data-shift="night">🌇 مسائي</button>
+                            <button class="shift-btn overnight" data-shift="overnight">🌆 سهر</button>
+                        </div>
+                    </div>
+
+                    <div class="ot-types-grid">
+                        <!-- قسم ضعف الأجر (اللون الأخضر) -->
+                        <div class="section theme-green">
+                            <div class="section-header">
+                                <h3>ضعف الأجر (x2)</h3>
+                                <span class="section-icon">⚡</span>
+                            </div>
+                            <div class="button-grid">
+                                <div class="time-button ot-btn" data-type="0.5h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">0.5 ساعة</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="1h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">1 ساعة</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="2h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">2 ساعة</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="3h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">3 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="4h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">4 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="5h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">5 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="6h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">6 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="7h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">7 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn span-2" data-type="8h*2">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">8 ساعات</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- قسم ليلي (اللون البنفسجي) -->
+                        <div class="section theme-purple">
+                            <div class="section-header">
+                                <h3>ليلي (x1.5)</h3>
+                                <span class="section-icon">🌙</span>
+                            </div>
+                            <div class="button-grid">
+                                <div class="time-button ot-btn" data-type="0.5h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">0.5 ساعة</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="1h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">1 ساعة</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="2h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">2 ساعة</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="3h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">3 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="4h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">4 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="5h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">5 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="6h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">6 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn" data-type="7h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">7 ساعات</span>
+                                </div>
+                                <div class="time-button ot-btn span-2" data-type="8h*1.5">
+                                    <svg class="icon" stroke-linejoin="round" stroke-linecap="round" stroke-width="2" stroke="currentColor" fill="none" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2z"></path><path d="M12 6v6l3 3"></path></svg>
+                                    <span class="button-text">8 ساعات</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- قسم الحضور والغياب والتعويضات -->
+                        <div class="section theme-cyan">
+                            <div class="section-header">
+                                <h3>الحضور، الغياب، والتعويضات</h3>
+                                <span>📋</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; gap: 0.45rem;">
+                                <div style="display: flex; gap: 0.4rem; flex-wrap: wrap;">
+                                    <button class="ot-btn" data-type="holiday*2" style="border-color:#10b981; flex:1; min-width: 30%;">Double Paid (عيد)</button>
+                                    <button class="ot-btn" data-type="friday*2" style="border-color:#059669; flex:1; min-width: 30%;">جمعة (Friday=2)</button>
+                                    <button class="ot-btn" data-type="double*1" style="border-color:#14b8a6; flex:1; min-width: 30%;">Double = يوم</button>
+                                </div>
+                                
+                                <div class="sub-title">التعويض باليوم / الساعة</div>
+                                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                                    <button class="ot-btn" data-type="comp*1d" style="border-color:#3b82f6; flex:1;">تعويض يوم</button>
+                                    <button class="ot-btn" data-type="comp*2d" style="border-color:#3b82f6; flex:1;">تعويض يومين</button>
+                                    <button class="ot-btn" data-type="comp*3d" style="border-color:#3b82f6; flex:1;">تعويض 3 أيام</button>
+                                </div>
+                                <div style="display: flex; gap: 0.3rem; flex-wrap: wrap;">
+                                    <button class="ot-btn" data-type="comp*0.5h" style="border-color:#3b82f6; padding:4px 2px; flex:1;">+0.5س</button>
+                                    <button class="ot-btn" data-type="comp*1h" style="border-color:#3b82f6; padding:4px 2px; flex:1;">+1س</button>
+                                    <button class="ot-btn" data-type="comp*2h" style="border-color:#3b82f6; padding:4px 2px; flex:1;">+2س</button>
+                                    <button class="ot-btn" data-type="comp*3h" style="border-color:#3b82f6; padding:4px 2px; flex:1;">+3س</button>
+                                    <button class="ot-btn" data-type="comp*4h" style="border-color:#3b82f6; padding:4px 2px; flex:1;">+4س</button>
+                                    <button class="ot-btn" data-type="comp*5h" style="border-color:#3b82f6; padding:4px 2px; flex:1;">+5س</button>
+                                </div>
+
+                                <div class="sub-title" style="border-right-color: var(--danger);">الخصم باليوم / الساعة</div>
+                                <div style="display: flex; gap: 0.35rem; flex-wrap: wrap;">
+                                    <button class="ot-btn" data-type="deduct*1d" style="border-color:var(--danger); flex:1;">غياب يوم</button>
+                                    <button class="ot-btn" data-type="deduct*2d" style="border-color:var(--danger); flex:1;">غياب يومين</button>
+                                    <button class="ot-btn" data-type="deduct*3d" style="border-color:var(--danger); flex:1;">غياب 3 أيام</button>
+                                </div>
+                                <div style="display: flex; gap: 0.3rem; flex-wrap: wrap;">
+                                    <button class="ot-btn" data-type="deduct*0.5h" style="border-color:var(--danger); padding:4px 2px; flex:1;">-0.5س</button>
+                                    <button class="ot-btn" data-type="deduct*1h" style="border-color:var(--danger); padding:4px 2px; flex:1;">-1س</button>
+                                    <button class="ot-btn" data-type="deduct*2h" style="border-color:var(--danger); padding:4px 2px; flex:1;">-2س</button>
+                                    <button class="ot-btn" data-type="deduct*3h" style="border-color:var(--danger); padding:4px 2px; flex:1;">-3س</button>
+                                    <button class="ot-btn" data-type="deduct*4h" style="border-color:var(--danger); padding:4px 2px; flex:1;">-4س</button>
+                                    <button class="ot-btn" data-type="deduct*5h" style="border-color:var(--danger); padding:4px 2px; flex:1;">-5س</button>
+                                </div>
+
+                                <div style="display: flex; gap: 0.4rem; margin-top:4px;">
+                                    <button class="ot-btn" data-type="dayoff" style="border-color:var(--warning); flex:1">🏖️ راحة</button>
+                                    <button class="ot-btn" data-type="comment" style="border-color:#94a3b8; flex:1">💬 تعليق</button>
+                                    <button class="ot-btn" data-type="clear" style="border-color:#ef4444; color:#fca5a5; flex:1">❌ مسح يوم</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- جدول الأيام -->
+                <section class="card calendar-card">
+                    <div class="card-header">
+                        <h2>🗓️ جدول تسجيل الأيام الميداني (26 - 25)</h2>
+                        <small style="color:var(--text-muted); font-size:0.78rem;">اضغط على اليوم لإضافة البند، أو على علامة (×) داخل البند لحذفه وحده</small>
+                    </div>
+                    <div class="calendar-grid" id="calendarGrid"></div>
+                </section>
+
+                <div class="summary-row">
+                    <section class="card">
+                        <div class="card-header"><h2>📊 تفاصيل الرصيد والتعويض</h2></div>
+                        <div class="result-row"><span>إجمالي ساعات إضافي الضعف (x2)</span><span id="totX2Hours">0 ساعة</span></div>
+                        <div class="result-row"><span>إجمالي ساعات إضافي الليلي (x1.5)</span><span id="totNightHours">0 ساعة</span></div>
+                        <div class="result-row"><span>أيام الأعياد المباشرة (Double Paid)</span><span id="totHolidaysCount">0 يوم</span></div>
+                        <div class="result-row"><span>أيام الجمعة المباشرة (Friday = 2)</span><span id="totFridaysCount">0 يوم</span></div>
+                        <div class="result-row"><span>أيام الـ Double المباشرة (Double = 1)</span><span id="totDoubleWorkCount">0 يوم</span></div>
+                        <div class="result-row" style="background: rgba(45, 212, 191, 0.12); border-right: 3px solid var(--accent-primary);"><span style="color: var(--accent-primary);">إجمالي الأيام الإضافية (الشاملة لكل الزيادات)</span><span id="totExtraDays" style="color: var(--accent-primary);">0 يوم</span></div>
+                        <div class="result-row"><span>قيمة التعويضات المجمعة المتوفرة</span><span id="totCompValue" style="color:var(--success)">0 جنيه</span></div>
+                        <div class="result-row"><span>إجمالي قيمة الخصومات الأساسية قبل التسوية</span><span id="totRawDeduct" style="color:var(--danger)">0 جنيه</span></div>
+                        <div class="result-row" style="background: rgba(16, 185, 129, 0.12); border-right: 3px solid var(--success);"><span style="color: var(--success);">إجمالي الأيام بعد الخصم والتعويض</span><span id="totNetDaysAfterAdjust" style="color: var(--success);">0 يوم</span></div>
+                    </section>
+
+                    <section class="card results-card" style="display:flex; flex-direction:column; justify-content:space-between;">
+                        <div>
+                            <div class="card-header"><h2>💵 الإجمالي النهائي للصافي</h2></div>
+                            <div class="results-breakdown">
+                                <div class="result-row"><span>المرتب الأساسي الثابت</span><span id="resultSalary">0</span></div>
+                                <div class="result-row"><span>إضافي ساعات الضعف (x2)</span><span id="resultOT2">0</span></div>
+                                <div class="result-row"><span>إضافي ساعات الليلي (x1.5)</span><span id="resultOTNight">0</span></div>
+                                <div class="result-row"><span>المكافأة (الحوافز)</span><span id="resultBonus">0</span></div>
+                                <div class="result-row"><span style="color:var(--success)">البدلات المباشرة / فائض التعويض</span><span id="resultAllowances" style="color:var(--success)">0</span></div>
+                                <div class="result-row" style="color:var(--danger)"><span>الصافي الفعلي للمستقطع (الخصومات)</span><span id="resultDeductions">0</span></div>
+                            </div>
+                        </div>
+                        <div class="grand-total-wrap">
+                            <div class="grand-total-label">صافي المرتب المستحق للقبض</div>
+                            <div class="grand-total" id="grandTotal">0</div>
+                        </div>
+                    </section>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <div id="printableStatement" style="position:absolute; left:-9999px; top:0; width:820px; background:#ffffff; color:#111827; padding:24px; font-family:'Cairo', sans-serif; direction:rtl;"></div>
+
+    <script>
+        const GOOGLE_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzXm33Ig4lIq6fLZl5Mny4izYal6sSQvKaJ6npzqhJ3ek3Gq_SYs63MmvW2xAOtKuw-5A/exec';
+        let currentUser = localStorage.getItem('salary_app_user') || null;
+        let isDemoMode = sessionStorage.getItem('salary_app_demo') === 'true';
+
+        class SalaryCalculator {
+            constructor() {
+                this.daysData = {};
+                this.currentMonth = this.getCurrentMonth();
+                this.selectedShift = 'morning'; 
+                this.selectedType = null;
+                this.initLayout();
+            }
+
+            getCurrentMonth() {
+                const now = new Date();
+                return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+            }
+
+            initLayout() {
+                document.getElementById('loginBtn').onclick = () => this.login();
+                document.getElementById('demoBtn').onclick = () => this.startDemo();
+                document.getElementById('logoutBtn').onclick = () => this.logout();
+
+                document.getElementById('openRequestBtn').onclick = () => {
+                    document.getElementById('requestModal').style.display = 'flex';
+                };
+                document.getElementById('closeRequestBtn').onclick = () => {
+                    document.getElementById('requestModal').style.display = 'none';
+                };
+                document.getElementById('submitRequestBtn').onclick = () => this.submitAccessRequest();
+
+                if (isDemoMode) {
+                    this.startDemo();
+                } else if (currentUser) {
+                    this.launchApp();
+                } else {
+                    document.getElementById('loginScreen').style.display = 'flex';
+                }
+            }
+
+            submitAccessRequest() {
+                const name = document.getElementById('reqFullName').value.trim();
+                const user = document.getElementById('reqUsername').value.trim();
+                const phone = document.getElementById('reqPhone').value.trim();
+                if (!name || !user || !phone) {
+                    return alert('يرجى ملء جميع الحقول لإرسال طلب الصلاحية.');
+                }
+                alert(`✅ تم تسجيل طلبك بنجاح يا ${name}!\nسيتم مراجعة البيانات وتفعيل حساب (${user}) والتواصل معك عبر الرقم ${phone}.`);
+                document.getElementById('requestModal').style.display = 'none';
+            }
+
+            generateSampleData() {
+                const { start, end } = this.getDateRange();
+                const sample = {};
+                let loop = new Date(start);
+                let dayIndex = 0;
+
+                while (loop <= end) {
+                    const key = `${loop.getFullYear()}-${String(loop.getMonth()+1).padStart(2,'0')}-${String(loop.getDate()).padStart(2,'0')}`;
+                    const dow = loop.getDay();
+
+                    if (dow === 5 && dayIndex === 4) {
+                        sample[key] = ['friday*2|morning', '2h*2|morning'];
+                    } else if (dow === 5) {
+                        sample[key] = ['dayoff|morning'];
+                    } else if (dayIndex === 2) {
+                        sample[key] = ['2h*2|morning', 'comment*تأمين وردية إضافية|morning'];
+                    } else if (dayIndex === 6) {
+                        sample[key] = ['3h*1.5|night'];
+                    } else if (dayIndex === 10) {
+                        sample[key] = ['deduct*1d|morning', 'comment*إجازة عارضة|morning'];
+                    } else if (dayIndex === 12) {
+                        sample[key] = ['comp*1d|morning', '1h*2|morning'];
+                    } else if (dayIndex === 17) {
+                        sample[key] = ['holiday*2|overnight'];
+                    } else if (dayIndex === 21) {
+                        sample[key] = ['4h*1.5|overnight'];
+                    } else if (dayIndex === 25) {
+                        sample[key] = ['double*1|night'];
+                    }
+
+                    loop.setDate(loop.getDate() + 1);
+                    dayIndex++;
+                }
+                return sample;
+            }
+
+            startDemo() {
+                isDemoMode = true;
+                sessionStorage.setItem('salary_app_demo', 'true');
+                currentUser = 'Demo User (معاينة)';
+                this.launchApp(true);
+            }
+
+            async login() {
+                const user = document.getElementById('loginUser').value.trim();
+                const pass = document.getElementById('loginPass').value.trim();
+                if(!user || !pass) return alert('الرجاء كتابة اسم المستخدم والباسورد');
+
+                this.showLoading(true, 'جاري التحقق من الحساب...');
+                try {
+                    const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=login&username=${encodeURIComponent(user)}&password=${encodeURIComponent(pass)}`);
+                    const json = await res.json();
+                    if(json.status === 'success') {
+                        isDemoMode = false;
+                        sessionStorage.removeItem('salary_app_demo');
+                        currentUser = json.username;
+                        localStorage.setItem('salary_app_user', currentUser);
+                        this.launchApp(false);
+                    } else {
+                        alert('❌ خطأ: ' + json.message);
+                    }
+                } catch(e) { alert('فشل الاتصال بالخادم: ' + e); }
+                this.showLoading(false);
+            }
+
+            logout() {
+                localStorage.removeItem('salary_app_user');
+                sessionStorage.removeItem('salary_app_demo');
+                location.reload();
+            }
+
+            launchApp(demo = false) {
+                document.getElementById('loginScreen').style.display = 'none';
+                document.getElementById('appContainer').style.display = 'block';
+                document.getElementById('activeUserLabel').innerText = currentUser;
+                document.getElementById('demoBanner').style.display = demo ? 'inline-flex' : 'none';
+
+                this.dom = {
+                    base: document.getElementById('baseSalary'),
+                    days: document.getElementById('workDays'),
+                    hours: document.getElementById('workHours'),
+                    bonus: document.getElementById('bonus'),
+                    month: document.getElementById('selectedMonth'),
+                    grid: document.getElementById('calendarGrid'),
+                    hourly: document.getElementById('hourlyRate'),
+                    saveCloud: document.getElementById('cloudSaveBtn'),
+                    loadCloud: document.getElementById('cloudLoadBtn'),
+                    overlay: document.getElementById('loadingOverlay'),
+                    loadingText: document.getElementById('loadingText'),
+                    pdfBtn: document.getElementById('pdfExportBtn'),
+                    excelBtn: document.getElementById('excelExportBtn'),
+                    backupExportBtn: document.getElementById('backupExportBtn'),
+                    backupImportBtn: document.getElementById('backupImportBtn'),
+                    backupFileInput: document.getElementById('backupFileInput'),
+                    pendingCard: document.getElementById('pendingAlertCard'),
+                    pendingContent: document.getElementById('pendingAlertContent'),
+                    printable: document.getElementById('printableStatement')
+                };
+
+                this.dom.month.value = this.currentMonth;
+                this.bindEvents();
+
+                if (demo) {
+                    this.daysData = this.generateSampleData();
+                    this.render();
+                } else {
+                    this.loadLocal();
+                    this.render();
+                    this.checkPendingCompensations();
+                    this.syncFromCloud();
+                }
+            }
+
+            bindEvents() {
+                ['base', 'days', 'hours', 'bonus'].forEach(id => {
+                    this.dom[id].addEventListener('input', () => { this.calc(); if(!isDemoMode) this.saveLocal(); });
+                });
+
+                this.dom.month.addEventListener('change', () => {
+                    this.currentMonth = this.dom.month.value;
+                    if (isDemoMode) {
+                        this.daysData = this.generateSampleData();
+                        this.render();
+                        return;
+                    }
+                    this.daysData = {};
+                    this.loadLocal();
+                    this.render();
+                    this.checkPendingCompensations();
+                    this.syncFromCloud();
+                });
+
+                document.querySelectorAll('.shift-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.shift-btn').forEach(b => b.classList.remove('active'));
+                        e.currentTarget.classList.add('active');
+                        this.selectedShift = e.currentTarget.dataset.shift;
+                    });
+                });
+
+                document.querySelectorAll('.ot-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => {
+                        document.querySelectorAll('.ot-btn').forEach(b => b.classList.remove('active'));
+                        e.currentTarget.classList.add('active');
+                        this.selectedType = e.currentTarget.dataset.type;
+                    });
+                });
+
+                document.getElementById('clearBtn').addEventListener('click', () => {
+                    if(confirm('هل أنت متأكد من مسح جميع بيانات هذا الشهر؟')) {
+                        this.daysData = {};
+                        this.render();
+                        if(!isDemoMode) localStorage.removeItem(`sal_${currentUser}_${this.currentMonth}`);
+                    }
+                });
+
+                this.dom.saveCloud.addEventListener('click', () => this.syncToCloud());
+                this.dom.loadCloud.addEventListener('click', () => this.syncFromCloud());
+                this.dom.pdfBtn.addEventListener('click', () => this.exportPDF());
+                this.dom.excelBtn.addEventListener('click', () => this.exportExcel());
+                this.dom.backupExportBtn.addEventListener('click', () => this.exportBackup());
+                this.dom.backupImportBtn.addEventListener('click', () => this.dom.backupFileInput.click());
+                this.dom.backupFileInput.addEventListener('change', (e) => {
+                    const file = e.target.files[0];
+                    if(file) this.importBackup(file);
+                    e.target.value = '';
+                });
+            }
+
+            entryDisplayText(type) {
+                let displayType = type.replace('h*', 'س×');
+                if(type === '0.5h*2') displayType = 'نصف س×2';
+                if(type === '0.5h*1.5') displayType = 'نصف س×1.5';
+                if(type === 'dayoff') displayType = 'راحة';
+                if(type === 'holiday*2') displayType = 'Double Paid';
+                if(type === 'friday*2') displayType = 'جمعة 2×';
+                if(type === 'double*1') displayType = 'Double يوم';
+                if(type === 'deduct*1d') displayType = 'خصم يوم';
+                if(type === 'deduct*2d') displayType = 'خصم يومين';
+                if(type === 'deduct*3d') displayType = 'خصم 3 أيام';
+                if(type === 'comp*1d') displayType = 'تعويض يوم';
+                if(type === 'comp*2d') displayType = 'تعويض يومين';
+                if(type === 'comp*3d') displayType = 'تعويض 3 أيام';
+                if(type === 'comp*0.5h') displayType = 'تعويض نصف س';
+                if(type === 'deduct*0.5h') displayType = 'خصم نصف س';
+                if(type.includes('h') && type.startsWith('deduct') && type !== 'deduct*0.5h') displayType = `خصم ${type.split('*')[1].replace('h','')}س`;
+                if(type.includes('h') && type.startsWith('comp') && type !== 'comp*0.5h') displayType = `تعويض ${type.split('*')[1].replace('h','')}س`;
+                if(type.startsWith('comment*')) displayType = `💬 ${type.substring(8)}`;
+                return displayType;
+            }
+
+            computeMonthCompDeduct(daysData, conf) {
+                const base = +((conf && conf.base) || 0);
+                const workDaysConf = +((conf && conf.days) || 26) || 26;
+                const workHoursConf = +((conf && conf.hours) || 8) || 8;
+                const rate = (base && workDaysConf && workHoursConf) ? base / workDaysConf / workHoursConf : 0;
+                let compValue = 0, rawDeduct = 0;
+                Object.values(daysData || {}).forEach(val => {
+                    const entries = Array.isArray(val) ? val : [val];
+                    entries.forEach(entry => {
+                        const v = entry.split('|')[0];
+                        if(v === 'comp*1d') compValue += rate * workHoursConf;
+                        else if(v === 'comp*2d') compValue += rate * workHoursConf * 2;
+                        else if(v === 'comp*3d') compValue += rate * workHoursConf * 3;
+                        else if(v.startsWith('comp*') && v.includes('h')) compValue += rate * parseFloat(v.split('*')[1].replace('h',''));
+                        else if(v === 'deduct*1d') rawDeduct += rate * workHoursConf;
+                        else if(v === 'deduct*2d') rawDeduct += rate * workHoursConf * 2;
+                        else if(v === 'deduct*3d') rawDeduct += rate * workHoursConf * 3;
+                        else if(v.startsWith('deduct*') && v.includes('h')) rawDeduct += rate * parseFloat(v.split('*')[1].replace('h',''));
+                    });
+                });
+                return { compValue, rawDeduct, rate, workHoursConf };
+            }
+
+            checkPendingCompensations() {
+                if (isDemoMode) return;
+                const THRESHOLD_DAYS = 1; 
+                const flagged = [];
+                const prefix = `sal_${currentUser}_`;
+
+                for (let i = 0; i < localStorage.length; i++) {
+                    const key = localStorage.key(i);
+                    if (!key || !key.startsWith(prefix)) continue;
+                    const month = key.replace(prefix, '');
+                    if (month === this.currentMonth) continue; 
+
+                    try {
+                        const stored = JSON.parse(localStorage.getItem(key));
+                        if (!stored) continue;
+                        const { compValue, rawDeduct, rate, workHoursConf } = this.computeMonthCompDeduct(stored.days, stored.conf);
+                        if (!rate) continue;
+                        const surplus = compValue - rawDeduct;
+                        const dayValue = rate * workHoursConf;
+                        const surplusDays = dayValue ? surplus / dayValue : 0;
+                        if (surplusDays >= THRESHOLD_DAYS) {
+                            flagged.push({ month, surplusDays, surplusValue: surplus });
+                        }
+                    } catch(e) { }
+                }
+
+                if (flagged.length === 0) {
+                    this.dom.pendingCard.style.display = 'none';
+                    return;
+                }
+
+                flagged.sort((a,b) => a.month.localeCompare(b.month));
+                this.dom.pendingContent.innerHTML = flagged.map(f => `
+                    <div class="pending-alert-row">
+                        <span>شهر ${f.month}</span>
+                        <span style="color:var(--warning); font-weight:600;">فائض تعويض ≈ ${f.surplusDays.toFixed(1)} يوم (${f.surplusValue.toFixed(0)} جنيه)</span>
+                    </div>
+                `).join('');
+                this.dom.pendingCard.style.display = 'block';
+            }
+
+            downloadFile(content, filename, mime) {
+                const blob = content instanceof Blob ? content : new Blob([content], { type: mime });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+
+            buildPrintableStatement() {
+                const base = +this.dom.base.value || 0;
+                const workDays = +this.dom.days.value || 26;
+                const workHours = +this.dom.hours.value || 8;
+                const bonus = +this.dom.bonus.value || 0;
+                const rate = base / workDays / workHours;
+
+                const rows = [];
+                const { start, end } = this.getDateRange();
+                let loop = new Date(start);
+                while (loop <= end) {
+                    const key = `${loop.getFullYear()}-${String(loop.getMonth()+1).padStart(2,'0')}-${String(loop.getDate()).padStart(2,'0')}`;
+                    let rawData = this.daysData[key] || [];
+                    if (!Array.isArray(rawData)) rawData = [rawData];
+                    if (rawData.length > 0) {
+                        const desc = rawData.map(e => {
+                            const [type, shift] = e.split('|');
+                            const shiftNames = { morning: 'صباحي', night: 'مسائي', overnight: 'سهر' };
+                            return `${this.entryDisplayText(type)} (${shiftNames[shift] || shift || ''})`;
+                        }).join('، ');
+                        rows.push(`<tr><td style="padding:6px; border:1px solid #e5e7eb;">${key}</td><td style="padding:6px; border:1px solid #e5e7eb;">${desc}</td></tr>`);
+                    }
+                    loop.setDate(loop.getDate() + 1);
+                }
+
+                const grand = document.getElementById('grandTotal').innerText;
+
+                this.dom.printable.innerHTML = `
+                    <div style="text-align:center; margin-bottom:16px;">
+                        <h1 style="font-size:20px; margin-bottom:4px;">كشف مرتب شهر ${this.currentMonth}</h1>
+                        <h3 style="font-size:16px; margin-bottom:4px;">اسم الموظف: ${currentUser}</h3>
+                        <p style="color:#6b7280; font-size:12px;">الفترة من ${start.toISOString().slice(0,10)} إلى ${end.toISOString().slice(0,10)}</p>
+                    </div>
+                    <table style="width:100%; border-collapse:collapse; margin-bottom:16px; font-size:12px;">
+                        <tr><td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold;">الراتب الأساسي</td><td style="padding:6px; border:1px solid #e5e7eb;">${base}</td>
+                            <td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold;">سعر الساعة</td><td style="padding:6px; border:1px solid #e5e7eb;">${rate.toFixed(2)}</td></tr>
+                        <tr><td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold;">إضافي x2</td><td style="padding:6px; border:1px solid #e5e7eb;">${document.getElementById('resultOT2').innerText}</td>
+                            <td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold;">إضافي ليلي x1.5</td><td style="padding:6px; border:1px solid #e5e7eb;">${document.getElementById('resultOTNight').innerText}</td></tr>
+                        <tr><td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold;">البدلات/فائض التعويض</td><td style="padding:6px; border:1px solid #e5e7eb;">${document.getElementById('resultAllowances').innerText}</td>
+                            <td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold;">الخصومات</td><td style="padding:6px; border:1px solid #e5e7eb; color:#b91c1c;">${document.getElementById('resultDeductions').innerText}</td></tr>
+                        <tr><td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold;">المكافأة</td><td style="padding:6px; border:1px solid #e5e7eb;">${bonus}</td>
+                            <td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold; color:#059669;">الصافي النهائي</td><td style="padding:6px; border:1px solid #e5e7eb; font-weight:bold; color:#059669;">${grand}</td></tr>
+                    </table>
+                    <h2 style="font-size:14px; margin-bottom:8px;">تفاصيل الأيام المسجّلة</h2>
+                    <table style="width:100%; border-collapse:collapse; font-size:11px;">
+                        <tr><th style="padding:6px; border:1px solid #e5e7eb; background:#f3f4f6;">التاريخ</th><th style="padding:6px; border:1px solid #e5e7eb; background:#f3f4f6;">البيان</th></tr>
+                        ${rows.join('') || '<tr><td colspan="2" style="padding:6px; border:1px solid #e5e7eb; text-align:center;">لا توجد إدخالات</td></tr>'}
+                    </table>
+                `;
+            }
+
+            async exportPDF() {
+                if (typeof html2canvas === 'undefined' || typeof window.jspdf === 'undefined') {
+                    alert('تعذّر تحميل مكتبة تصدير PDF. تأكد من اتصالك بالإنترنت وحاول مرة أخرى.');
+                    return;
+                }
+                this.showLoading(true, 'جاري تجهيز ملف PDF...');
+                try {
+                    this.buildPrintableStatement();
+                    await new Promise(r => setTimeout(r, 50)); 
+                    const canvas = await html2canvas(this.dom.printable, { scale: 2, backgroundColor: '#ffffff' });
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF('p', 'pt', 'a4');
+                    const pageWidth = pdf.internal.pageSize.getWidth();
+                    const pageHeight = pdf.internal.pageSize.getHeight();
+                    const imgWidth = pageWidth;
+                    const imgHeight = (canvas.height * imgWidth) / canvas.width;
+                    let heightLeft = imgHeight;
+                    let position = 0;
+                    const imgData = canvas.toDataURL('image/png');
+
+                    pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                    heightLeft -= pageHeight;
+                    while (heightLeft > 0) {
+                        position = heightLeft - imgHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'PNG', 0, position, imgWidth, imgHeight);
+                        heightLeft -= pageHeight;
+                    }
+                    pdf.save(`كشف_${currentUser}_${this.currentMonth}.pdf`);
+                } catch(e) {
+                    alert('حدث خطأ أثناء إنشاء PDF: ' + e);
+                }
+                this.showLoading(false);
+            }
+
+            async exportExcel() {
+                if (isDemoMode) return alert('⚠️ هذه الميزة متاحة للحسابات الفعلية المرتبطة بـ Google Sheets فقط.');
+                const shiftNames = { morning: 'صباحي', night: 'مسائي', overnight: 'سهر' };
+                const dailyRows = [['التاريخ', 'اليوم', 'البند', 'الوردية']];
+                const days = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+                const { start, end } = this.getDateRange();
+                let loop = new Date(start);
+                while (loop <= end) {
+                    const key = `${loop.getFullYear()}-${String(loop.getMonth()+1).padStart(2,'0')}-${String(loop.getDate()).padStart(2,'0')}`;
+                    let rawData = this.daysData[key] || [];
+                    if (!Array.isArray(rawData)) rawData = [rawData];
+                    if (rawData.length === 0) {
+                        dailyRows.push([key, days[loop.getDay()], '-', '-']);
+                    } else {
+                        rawData.forEach(e => {
+                            const [type, shift] = e.split('|');
+                            dailyRows.push([key, days[loop.getDay()], this.entryDisplayText(type), shiftNames[shift] || shift || '']);
+                        });
+                    }
+                    loop.setDate(loop.getDate() + 1);
+                }
+
+                const summaryRows = [
+                    ['البند', 'القيمة'],
+                    ['المرتب الأساسي', document.getElementById('resultSalary').innerText],
+                    ['إضافي ساعات الضعف (x2)', document.getElementById('resultOT2').innerText],
+                    ['إضافي ساعات الليلي (x1.5)', document.getElementById('resultOTNight').innerText],
+                    ['المكافأة', document.getElementById('resultBonus').innerText],
+                    ['البدلات / فائض التعويض', document.getElementById('resultAllowances').innerText],
+                    ['الخصومات', document.getElementById('resultDeductions').innerText],
+                    ['الصافي النهائي', document.getElementById('grandTotal').innerText],
+                    ['إجمالي الأيام الإضافية', document.getElementById('totExtraDays').innerText],
+                    ['إجمالي الأيام بعد الخصم والتعويض', document.getElementById('totNetDaysAfterAdjust').innerText]
+                ];
+
+                this.showLoading(true, 'جاري تصدير التقرير بجانب قاعدة بيانات الشيت...');
+                try {
+                    const req = await fetch(GOOGLE_SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify({
+                            action: 'exportExcel',
+                            username: currentUser,
+                            month: this.currentMonth,
+                            summaryRows,
+                            dailyRows
+                        })
+                    });
+                    const res = await req.json();
+                    if (res.status === 'success') {
+                        alert('✅ تم التصدير بجانب جدولك بنجاح في الأعمدة المقابلة (H إلى P)!');
+                    } else {
+                        alert('❌ حصل خطأ في الكتابة على الشيت: ' + (res.message || 'غير معروف'));
+                    }
+                } catch(e) {
+                    alert('❌ فشل الاتصال بجداول جوجل: ' + e);
+                }
+                this.showLoading(false);
+            }
+
+            exportBackup() {
+                const backup = {};
+                if (isDemoMode) {
+                    backup[`sal_${this.currentMonth}`] = {
+                        days: this.daysData,
+                        conf: {
+                            base: this.dom.base.value,
+                            days: this.dom.days.value,
+                            hours: this.dom.hours.value,
+                            bonus: this.dom.bonus.value
+                        }
+                    };
+                } else {
+                    const prefix = `sal_${currentUser}_`;
+                    for (let i = 0; i < localStorage.length; i++) {
+                        const key = localStorage.key(i);
+                        if (key && key.startsWith(prefix)) {
+                            backup[key.replace(prefix, 'sal_')] = JSON.parse(localStorage.getItem(key));
+                        }
+                    }
+                }
+                this.downloadFile(JSON.stringify(backup, null, 2), `نسخة_احتياطية_${currentUser}_${this.currentMonth}.json`, 'application/json');
+            }
+
+            importBackup(file) {
+                const reader = new FileReader();
+                reader.onload = (e) => {
+                    try {
+                        const backup = JSON.parse(e.target.result);
+                        let count = 0;
+                        Object.entries(backup).forEach(([key, val]) => {
+                            if (key.startsWith('sal_')) {
+                                const month = key.replace('sal_', '');
+                                if (isDemoMode) {
+                                    this.daysData = val.days || {};
+                                } else {
+                                    localStorage.setItem(`sal_${currentUser}_${month}`, JSON.stringify(val));
+                                }
+                                count++;
+                            }
+                        });
+                        if (!isDemoMode) this.loadLocal();
+                        this.render();
+                        this.checkPendingCompensations();
+                        alert(`✅ تم استيراد ${count} شهر بنجاح`);
+                    } catch(err) {
+                        alert('❌ ملف النسخة الاحتياطية غير صالح: ' + err);
+                    }
+                };
+                reader.readAsText(file);
+            }
+
+            getDateRange() {
+                const [y, m] = this.currentMonth.split('-').map(Number);
+                return {
+                    start: new Date(y, m - 2, 26, 0, 0, 0),
+                    end: new Date(y, m - 1, 25, 23, 59, 59)
+                };
+            }
+
+            render() {
+                this.dom.grid.innerHTML = '';
+                const { start, end } = this.getDateRange();
+                const days = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
+                const now = new Date();
+                const todayKey = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+                
+                let loop = new Date(start);
+
+                while (loop <= end) {
+                    const key = `${loop.getFullYear()}-${String(loop.getMonth()+1).padStart(2,'0')}-${String(loop.getDate()).padStart(2,'0')}`;
+                    
+                    let rawData = this.daysData[key] || [];
+                    if (!Array.isArray(rawData)) rawData = [rawData]; 
+
+                    const isToday = key === todayKey;
+                    const cell = document.createElement('div');
+                    cell.className = `day-cell ${rawData.length > 0 ? 'has-entries' : ''} ${isToday ? 'is-today' : ''}`;
+                    
+                    let label = (loop.getDate() === 26 || loop.getDate() === 1) ? 
+                        `<span class="day-month-label">${loop.getMonth()+1}</span>` : '';
+                    let todayBadge = isToday ? `<span class="today-tag">اليوم</span>` : '';
+                    
+                    const isFri = loop.getDay() === 5;
+                    const header = document.createElement('div');
+                    header.className = 'day-header';
+                    header.innerHTML = `
+                        <span class="day-date">${label}${loop.getDate()}${todayBadge}</span>
+                        <span class="day-name" style="${isFri ? 'color:var(--accent-primary); background:rgba(45,212,191,0.12);' : ''}">${days[loop.getDay()]}</span>
+                    `;
+                    cell.appendChild(header);
+
+                    const entryList = document.createElement('div');
+                    entryList.className = 'entry-list';
+
+                    rawData.forEach((entryString, idx) => {
+                        let [type, shift] = entryString.split('|');
+                        if(!shift) shift = 'morning';
+
+                        let isDeduct = type.startsWith('deduct');
+                        let isComp = type.startsWith('comp');
+                        let isHoliday = type === 'holiday*2';
+                        let isFriday = type === 'friday*2';
+                        let isDoubleWork = type === 'double*1';
+                        let isComment = type.startsWith('comment*');
+
+                        const badge = document.createElement('div');
+                        badge.className = `entry-badge ${shift} ${isDeduct ? 'deduct' : ''} ${isComp ? 'comp' : ''} ${isHoliday ? 'holiday' : ''} ${isFriday ? 'friday' : ''} ${isDoubleWork ? 'doublework' : ''} ${type === 'dayoff' ? 'dayoff' : ''} ${isComment ? 'comment-badge' : ''}`;
+
+                        const displayType = this.entryDisplayText(type);
+                        const shiftIcons = { 'morning': '🌁', 'night': '🌇', 'overnight': '🌆' };
+                        
+                        badge.innerHTML = `
+                            <span>${displayType}</span>
+                            <span style="display:flex; align-items:center; gap:2px;">
+                                <span>${shiftIcons[shift] || ''}</span>
+                                <span class="entry-badge-del" title="حذف هذا البند">×</span>
+                            </span>
+                        `;
+
+                        badge.querySelector('.entry-badge-del').onclick = (ev) => {
+                            ev.stopPropagation();
+                            this.daysData[key].splice(idx, 1);
+                            if (this.daysData[key].length === 0) delete this.daysData[key];
+                            this.render();
+                            if(!isDemoMode) this.saveLocal();
+                        };
+
+                        entryList.appendChild(badge);
+                    });
+                    
+                    cell.appendChild(entryList);
+
+                    cell.onclick = () => {
+                        if(!this.selectedType) return alert('اختر البند العملي المراد تطبيقه من اللوحة أولاً');
+                        
+                        if(this.selectedType === 'clear') {
+                            delete this.daysData[key];
+                        } else if (this.selectedType === 'comment') {
+                            const text = prompt('أدخل التعليق أو الملاحظة لهذا اليوم:');
+                            if(text && text.trim() !== '') {
+                                if (!this.daysData[key]) this.daysData[key] = [];
+                                if (!Array.isArray(this.daysData[key])) this.daysData[key] = [this.daysData[key]];
+                                this.daysData[key].push(`comment*${text.trim()}|${this.selectedShift}`);
+                            }
+                        } else {
+                            if (!this.daysData[key]) this.daysData[key] = [];
+                            if (!Array.isArray(this.daysData[key])) this.daysData[key] = [this.daysData[key]];
+                            this.daysData[key].push(`${this.selectedType}|${this.selectedShift}`);
+                        }
+                        this.render();
+                        if(!isDemoMode) this.saveLocal();
+                    };
+
+                    this.dom.grid.appendChild(cell);
+                    loop.setDate(loop.getDate() + 1);
+                }
+                this.calc();
+            }
+
+            calc() {
+                const base = +this.dom.base.value || 0;
+                const workDays = +this.dom.days.value || 26;
+                const workHours = +this.dom.hours.value || 8;
+                const rate = base / workDays / workHours;
+                this.dom.hourly.innerText = rate.toFixed(2);
+
+                let ot2 = 0, otNight = 0, ded = 0, allowances = 0;
+                let compValue = 0; 
+                let hoursX2Count = 0, hoursNightCount = 0;
+                
+                let holidayDaysCount = 0;
+                let fridayDaysCount = 0;
+                let doubleWorkDaysCount = 0;
+                
+                const { start, end } = this.getDateRange();
+
+                Object.entries(this.daysData).forEach(([k, val]) => {
+                    const d = new Date(k);
+                    if(d >= start && d <= end) {
+                        let entries = Array.isArray(val) ? val : [val];
+
+                        entries.forEach(entry => {
+                            const v = entry.split('|')[0];
+                            
+                            if(v === 'deduct*1d') ded += (rate * workHours);
+                            else if(v === 'deduct*2d') ded += (rate * workHours * 2);
+                            else if(v === 'deduct*3d') ded += (rate * workHours * 3);
+                            else if(v.startsWith('deduct*') && v.includes('h')) ded += (rate * parseFloat(v.split('*')[1].replace('h', '')));
+
+                            else if(v === 'holiday*2') { allowances += (rate * workHours * 2); holidayDaysCount += 2; }
+                            else if(v === 'friday*2') { allowances += (rate * workHours * 2); fridayDaysCount += 2; }
+                            else if(v === 'double*1') { allowances += (rate * workHours); doubleWorkDaysCount += 1; }
+
+                            else if(v === 'comp*1d') compValue += (rate * workHours);
+                            else if(v === 'comp*2d') compValue += (rate * workHours * 2);
+                            else if(v === 'comp*3d') compValue += (rate * workHours * 3);
+                            else if(v.startsWith('comp*') && v.includes('h')) compValue += (rate * parseFloat(v.split('*')[1].replace('h', '')));
+
+                            else if(v.includes('h*2')) {
+                                const h = parseFloat(v.split('h*')[0]);
+                                hoursX2Count += h;
+                                ot2 += h * 2 * rate;
+                            }
+                            else if(v.includes('h*1.5')) {
+                                const h = parseFloat(v.split('h*')[0]);
+                                hoursNightCount += h;
+                                otNight += h * 1.5 * rate;
+                            }
+                        });
+                    }
+                });
+
+                let rawDeduct = ded;
+                if (compValue > 0) {
+                    if (compValue <= ded) {
+                        ded -= compValue;
+                    } else {
+                        allowances += (compValue - ded);
+                        ded = 0;
+                    }
+                }
+
+                document.getElementById('totX2Hours').innerText = `${hoursX2Count * 2} ساعة`;
+                document.getElementById('totNightHours').innerText = `${hoursNightCount * 1.5} ساعة`;
+                
+                document.getElementById('totHolidaysCount').innerText = `${holidayDaysCount} يوم`;
+                document.getElementById('totFridaysCount').innerText = `${fridayDaysCount} يوم`;
+                document.getElementById('totDoubleWorkCount').innerText = `${doubleWorkDaysCount} يوم`;
+                
+                const totalEquivalentHours = (hoursX2Count * 2) + (hoursNightCount * 1.5);
+                const daysFromHours = Math.floor(totalEquivalentHours / 8);
+                const remainingHours = Math.round((totalEquivalentHours % 8) * 100) / 100;
+                const finalTotalDays = daysFromHours + holidayDaysCount + fridayDaysCount + doubleWorkDaysCount;
+
+                let extraText = "0 يوم";
+                if (finalTotalDays > 0 || remainingHours > 0) {
+                    if (finalTotalDays > 0 && remainingHours > 0) {
+                        extraText = `${finalTotalDays} يوم و ${remainingHours} ساعة`;
+                    } else if (finalTotalDays > 0) {
+                        extraText = `${finalTotalDays} يوم`;
+                    } else {
+                        extraText = `${remainingHours} ساعة`;
+                    }
+                }
+
+                document.getElementById('totExtraDays').innerText = extraText;
+                document.getElementById('totCompValue').innerText = `${compValue.toFixed(0)} جنيه`;
+                document.getElementById('totRawDeduct').innerText = `${rawDeduct.toFixed(0)} جنيه`;
+
+                const netCompDeductHours = rate > 0 ? ((compValue - rawDeduct) / rate) : 0;
+                const totalNetHours = totalEquivalentHours
+                    + (holidayDaysCount + fridayDaysCount + doubleWorkDaysCount) * workHours
+                    + netCompDeductHours;
+
+                const isNegative = totalNetHours < 0;
+                const absHours = Math.abs(totalNetHours);
+                const netDays = Math.floor(absHours / workHours);
+                let netRemainingHours = absHours % workHours;
+                netRemainingHours = Math.round(netRemainingHours * 100) / 100;
+
+                let netDaysText = "0 يوم";
+                if (netDays > 0 || netRemainingHours > 0) {
+                    if (netDays > 0 && netRemainingHours > 0) {
+                        netDaysText = `${netDays} يوم و ${netRemainingHours} ساعة`;
+                    } else if (netDays > 0) {
+                        netDaysText = `${netDays} يوم`;
+                    } else {
+                        netDaysText = `${netRemainingHours} ساعة`;
+                    }
+                }
+                if (isNegative && (netDays > 0 || netRemainingHours > 0)) {
+                    netDaysText = `خصم ${netDaysText}-`;
+                }
+
+                const netDaysEl = document.getElementById('totNetDaysAfterAdjust');
+                netDaysEl.innerText = netDaysText;
+                netDaysEl.style.color = isNegative && (netDays > 0 || netRemainingHours > 0) ? 'var(--danger)' : 'var(--success)';
+                netDaysEl.previousElementSibling.style.color = netDaysEl.style.color;
+
+                document.getElementById('resultSalary').innerText = base.toFixed(0);
+                document.getElementById('resultOT2').innerText = ot2.toFixed(0);
+                document.getElementById('resultOTNight').innerText = otNight.toFixed(0);
+                document.getElementById('resultAllowances').innerText = allowances.toFixed(0);
+                document.getElementById('resultDeductions').innerText = ded.toFixed(0);
+                document.getElementById('resultBonus').innerText = this.dom.bonus.value;
+                
+                const grandTotalCalculated = (base + ot2 + otNight + allowances + (+this.dom.bonus.value) - ded);
+                document.getElementById('grandTotal').innerText = grandTotalCalculated.toFixed(0);
+            }
+
+            saveLocal() {
+                if (isDemoMode) return;
+                localStorage.setItem(`sal_${currentUser}_${this.currentMonth}`, JSON.stringify({
+                    days: this.daysData,
+                    conf: {
+                        base: this.dom.base.value,
+                        days: this.dom.days.value,
+                        hours: this.dom.hours.value,
+                        bonus: this.dom.bonus.value
+                    }
+                }));
+            }
+
+            loadLocal() {
+                if (isDemoMode) return;
+                const d = JSON.parse(localStorage.getItem(`sal_${currentUser}_${this.currentMonth}`));
+                if(d) {
+                    this.daysData = d.days || {};
+                    if(d.conf) {
+                        this.dom.base.value = d.conf.base;
+                        this.dom.days.value = d.conf.days;
+                        this.dom.hours.value = d.conf.hours;
+                        this.dom.bonus.value = d.conf.bonus;
+                    }
+                } else this.daysData = {};
+            }
+
+            async syncToCloud() {
+                if (isDemoMode) return alert('⚠️ وضع المعاينة التجريبية لا يحفظ في الشيت السحابي.');
+                this.showLoading(true, 'جاري الحفظ في الشيت المخصص لحسابك...');
+                const data = {
+                    username: currentUser,
+                    month: this.currentMonth,
+                    baseSalary: this.dom.base.value,
+                    daysData: this.daysData,
+                    config: {
+                        workDays: this.dom.days.value,
+                        workHours: this.dom.hours.value,
+                        bonus: this.dom.bonus.value
+                    }
+                };
+
+                try {
+                    const req = await fetch(GOOGLE_SCRIPT_URL, {
+                        method: 'POST',
+                        body: JSON.stringify(data)
+                    });
+                    const res = await req.json();
+                    if(res.status === 'success') alert('✅ تم الحفظ سحابياً في الشيت بنجاح!');
+                    else alert('❌ حدث خطأ: ' + res.message);
+                } catch(e) { alert('فشل الاتصال بالخادم: ' + e); }
+                this.showLoading(false);
+            }
+
+            async syncFromCloud() {
+                if (isDemoMode) return alert('⚠️ وضع المعاينة التجريبية يستخدم بيانات محلية افتراضية.');
+                this.showLoading(true, 'جاري استيراد بياناتك السحابية...');
+                try {
+                    const req = await fetch(`${GOOGLE_SCRIPT_URL}?action=import&username=${encodeURIComponent(currentUser)}&month=${this.currentMonth}`);
+                    const res = await req.json();
+                    if(res.status === 'success') {
+                        const d = res.data;
+                        this.daysData = d.daysData || {};
+                        this.dom.base.value = d.baseSalary || 6484;
+                        if(d.config) {
+                            this.dom.days.value = d.config.workDays;
+                            this.dom.hours.value = d.config.workHours;
+                            this.dom.bonus.value = d.config.bonus;
+                        }
+                        this.render();
+                        this.saveLocal();
+                    }
+                } catch(e) {}
+                this.showLoading(false);
+            }
+
+            showLoading(show, text = '') {
+                const el = document.getElementById('loadingOverlay');
+                el.style.display = show ? 'flex' : 'none';
+                document.getElementById('loadingText').innerText = text;
+            }
+        }
+
+        // ==========================================
+        // نظام تثبيت التطبيق (PWA Install Manager)
+        // ==========================================
+        (function initPWA() {
+            function createAppIconDataURL(size) {
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+
+                ctx.fillStyle = '#0b0f19';
+                ctx.fillRect(0, 0, size, size);
+
+                const cx = size / 2;
+                const cy = size / 2;
+                const scale = size / 500;
+
+                ctx.save();
+                ctx.translate(cx, cy);
+                ctx.scale(scale, scale);
+
+                for (let i = 0; i < 6; i++) {
+                    ctx.save();
+                    ctx.rotate((i * 60 * Math.PI) / 180);
+                    ctx.translate(0, -95);
+                    ctx.fillStyle = '#8a0303';
+                    ctx.strokeStyle = '#260000';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    ctx.moveTo(0, 0);
+                    ctx.lineTo(95, 0);
+                    ctx.quadraticCurveTo(115, 0, 115, 20);
+                    ctx.lineTo(115, 35);
+                    ctx.quadraticCurveTo(115, 45, 105, 45);
+                    ctx.lineTo(-25, 45);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                const hex = [[0,-92], [80,-46], [80,46], [0,92], [-80,46], [-80,-46]];
+                ctx.fillStyle = '#ffffff';
+                ctx.strokeStyle = '#4d0101';
+                ctx.lineWidth = 8;
+                ctx.beginPath();
+                hex.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt[0], pt[1]) : ctx.lineTo(pt[0], pt[1]));
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#8a0303';
+                ctx.font = '900 120px Arial, sans-serif';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('A', 0, 8);
+
+                ctx.restore();
+                return canvas.toDataURL('image/png');
+            }
+
+            const icon192 = createAppIconDataURL(192);
+            const icon512 = createAppIconDataURL(512);
+
+            const appleLink = document.createElement('link');
+            appleLink.rel = 'apple-touch-icon';
+            appleLink.href = icon512;
+            document.head.appendChild(appleLink);
+
+            const manifest = {
+                name: "حاسبة المرتب المطورة - Aln Nmer",
+                short_name: "Aln Nmer",
+                description: "نظام حساب الرواتب والورديات 26-25",
+                start_url: window.location.href,
+                display: "standalone",
+                background_color: "#0b0f19",
+                theme_color: "#0b0f19",
+                orientation: "any",
+                icons: [
+                    { src: icon192, sizes: "192x192", type: "image/png", purpose: "any maskable" },
+                    { src: icon512, sizes: "512x512", type: "image/png", purpose: "any maskable" }
+                ]
+            };
+
+            const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+            const manifestURL = URL.createObjectURL(manifestBlob);
+            const manifestLink = document.createElement('link');
+            manifestLink.rel = 'manifest';
+            manifestLink.href = manifestURL;
+            document.head.appendChild(manifestLink);
+
+            if ('serviceWorker' in navigator) {
+                const swScript = `
+                    self.addEventListener('install', (event) => self.skipWaiting());
+                    self.addEventListener('activate', (event) => event.waitUntil(clients.claim()));
+                    self.addEventListener('fetch', (event) => {
+                        event.respondWith(fetch(event.request).catch(() => new Response('Offline mode')));
+                    });
+                `;
+                const swBlob = new Blob([swScript], { type: 'application/javascript' });
+                const swURL = URL.createObjectURL(swBlob);
+                navigator.serviceWorker.register(swURL).catch(() => {});
+            }
+
+            let deferredPrompt = null;
+            const installButtons = document.querySelectorAll('.pwa-install-trigger');
+            const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+            const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+            const isInIframe = window.self !== window.top;
+
+            if (isStandalone) {
+                installButtons.forEach(btn => btn.style.display = 'none');
+                return;
+            }
+
+            if (isIOS || isInIframe) {
+                installButtons.forEach(btn => btn.style.display = 'inline-flex');
+            }
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredPrompt = e;
+                installButtons.forEach(btn => btn.style.display = 'inline-flex');
+            });
+
+            installButtons.forEach(btn => {
+                btn.addEventListener('click', async () => {
+                    if (isIOS) {
+                        document.getElementById('iosInstallModal').style.display = 'flex';
+                        return;
+                    }
+                    if (deferredPrompt) {
+                        deferredPrompt.prompt();
+                        const { outcome } = await deferredPrompt.userChoice;
+                        if (outcome === 'accepted') {
+                            installButtons.forEach(b => b.style.display = 'none');
+                        }
+                        deferredPrompt = null;
+                        return;
+                    }
+                    alert('لتثبيت التطبيق من هذا الرابط:\n1. افتح قائمة المتصفح (⋮ أو ⋯).\n2. اختر "إضافة إلى الشاشة الرئيسية" أو "تثبيت التطبيق" (Install app).');
+                });
+            });
+
+            const closeIosBtn = document.getElementById('closeIosModalBtn');
+            if (closeIosBtn) {
+                closeIosBtn.onclick = () => {
+                    document.getElementById('iosInstallModal').style.display = 'none';
+                };
+            }
+
+            window.addEventListener('appinstalled', () => {
+                installButtons.forEach(btn => btn.style.display = 'none');
+                deferredPrompt = null;
+            });
+        })();
+
+        let app;
+        window.addEventListener('DOMContentLoaded', () => {
+            app = new SalaryCalculator();
+        });
+    </script>
+</body>
+</html>

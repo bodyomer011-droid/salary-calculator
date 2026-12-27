@@ -1,0 +1,206 @@
+/**
+ * Code.gs — نظام حاسبة الرواتب المتعدد المستخدمين
+ */
+
+const SPREADSHEET_ID = '1543xH4r2AhQFIQto4FPRU8nMZ8nbgb2Jg-hUIm3JGbE';
+const USERS_SHEET_NAME = 'Users';
+
+function getTargetSpreadsheet() {
+  return SpreadsheetApp.openById(SPREADSHEET_ID);
+}
+
+// ========================= GET =========================
+function doGet(e) {
+  // التحقق من تسجيل الدخول
+  if (e.parameter && e.parameter.action === 'login') {
+    return handleLogin(e.parameter.username, e.parameter.password);
+  }
+  
+  // استيراد البيانات بناءً على المستخدم والشهر
+  if (e.parameter && e.parameter.action === 'import') {
+    return handleImport(e.parameter.username, e.parameter.month);
+  }
+
+  return HtmlService.createHtmlOutputFromFile('index')
+      .setTitle('حاسبة الرواتب المشتركة')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1');
+}
+
+// ========================= POST =========================
+function doPost(e) {
+  try {
+    const data = JSON.parse(e.postData.contents);
+
+    if (data.action === 'exportExcel') {
+      return handleExportExcel(data);
+    }
+
+    return handleSave(data);
+  } catch (err) {
+    return jsonOutput({ status: 'error', message: 'فشل معالجة البيانات: ' + err.toString() });
+  }
+}
+
+// دالة التحقق من اسم المستخدم والباسورد
+function handleLogin(username, password) {
+  try {
+    const ss = getTargetSpreadsheet();
+    const sheet = ss.getSheetByName(USERS_SHEET_NAME);
+    if (!sheet) return jsonOutput({ status: 'error', message: 'شيت المستخدمين Users غير موجود!' });
+
+    const values = sheet.getDataRange().getValues();
+    for (let i = 1; i < values.length; i++) {
+      if (String(values[i][0]).trim().toLowerCase() === String(username).trim().toLowerCase()) {
+        if (String(values[i][1]).trim() === String(password).trim()) {
+          return jsonOutput({ status: 'success', username: values[i][0] });
+        } else {
+          return jsonOutput({ status: 'error', message: 'كلمة المرور غير صحيحة!' });
+        }
+      }
+    }
+    return jsonOutput({ status: 'error', message: 'اسم المستخدم غير مسجل في صفحة Users!' });
+  } catch (err) {
+    return jsonOutput({ status: 'error', message: err.toString() });
+  }
+}
+
+// دالة استيراد البيانات من التاب الخاص بالمستخدم
+function handleImport(username, month) {
+  try {
+    const sheet = getOrCreateUserSheet(username);
+    const rowIndex = findRowIndexByMonth(sheet, month);
+
+    if (rowIndex === -1) {
+      return jsonOutput({ status: 'empty', message: 'لا توجد بيانات محفوظة لهذا الشهر' });
+    }
+
+    const row = sheet.getRange(rowIndex, 1, 1, 6).getValues()[0];
+    const daysData = row[5] ? JSON.parse(row[5]) : {};
+
+    return jsonOutput({
+      status: 'success',
+      data: {
+        baseSalary: row[1],
+        config: { workDays: row[2], workHours: row[3], bonus: row[4] },
+        daysData: daysData
+      }
+    });
+  } catch (err) {
+    return jsonOutput({ status: 'error', message: err.toString() });
+  }
+}
+
+// دالة حفظ البيانات في التاب الخاص بالمستخدم
+function handleSave(data) {
+  try {
+    const username = data.username;
+    if (!username) return jsonOutput({ status: 'error', message: 'اسم المستخدم مفقود!' });
+
+    const sheet = getOrCreateUserSheet(username);
+    const month = data.month;
+    let rowIndex = findRowIndexByMonth(sheet, month);
+
+    const config = data.config || {};
+    const monthStr = "'" + month;
+
+    const rowValues = [
+      monthStr,
+      data.baseSalary || 0,
+      config.workDays || 26,
+      config.workHours || 8,
+      config.bonus || 0,
+      JSON.stringify(data.daysData || {})
+    ];
+
+    if (rowIndex === -1) {
+      sheet.appendRow(rowValues);
+    } else {
+      sheet.getRange(rowIndex, 1, 1, 6).setValues([rowValues]);
+    }
+
+    return jsonOutput({ status: 'success' });
+  } catch (err) {
+    return jsonOutput({ status: 'error', message: err.toString() });
+  }
+}
+
+// دالة تصدير كشف إكسيل إلى نفس تاب المستخدم
+function handleExportExcel(data) {
+  try {
+    const sheet = getOrCreateUserSheet(data.username);
+    
+    // بدلاً من مسح التاب بالكامل، نقوم بمسح الأعمدة من H إلى P لتصدير التقرير بجانب قاعدة البيانات الفردية دون مسحها
+    sheet.getRange("H1:P100").clearContents();
+
+    let row = 1;
+    sheet.getRange(row, 8).setValue('كشف مرتب شهر ' + data.month).setFontWeight("bold").setFontSize(12);
+    row += 2;
+
+    const summaryRows = data.summaryRows || [];
+    if (summaryRows.length > 0) {
+      sheet.getRange(row, 8).setValue('الملخص').setFontWeight("bold");
+      row += 1;
+      for(let i=0; i<summaryRows.length; i++) {
+        sheet.getRange(row, 8, 1, summaryRows[i].length).setValues([summaryRows[i]]);
+        row += 1;
+      }
+      row += 1;
+    }
+
+    const dailyRows = data.dailyRows || [];
+    if (dailyRows.length > 0) {
+      sheet.getRange(row, 8).setValue('تفاصيل الأيام').setFontWeight("bold");
+      row += 1;
+      for(let i=0; i<dailyRows.length; i++) {
+        sheet.getRange(row, 8, 1, dailyRows[i].length).setValues([dailyRows[i]]);
+        row += 1;
+      }
+    }
+
+    return jsonOutput({ status: 'success' });
+  } catch (err) {
+    return jsonOutput({ status: 'error', message: err.toString() });
+  }
+}
+
+// ========================= أدوات مساعدة ونظام الإنشاء التلقائي =========================
+
+// دالة جلب أو إنشاء تاب للمستخدم تلقائياً إذا أضفته في شيت Users
+function getOrCreateUserSheet(username) {
+  const ss = getTargetSpreadsheet();
+  const targetSheetName = 'Data-' + username.trim();
+  let sheet = ss.getSheetByName(targetSheetName);
+  
+  if (!sheet) {
+    sheet = ss.insertSheet(targetSheetName);
+    sheet.appendRow(['month', 'baseSalary', 'workDays', 'workHours', 'bonus', 'daysDataJSON']);
+    sheet.getRange("A1:F1").setFontWeight("bold");
+    // تحويل عمود التواريخ تلقائياً لنص عادي لمنع مشاكل التحويل التلقائي
+    sheet.getRange("A:A").setNumberFormat("@"); 
+  }
+  return sheet;
+}
+
+function findRowIndexByMonth(sheet, month) {
+  const values = sheet.getDataRange().getValues();
+  for (let i = 1; i < values.length; i++) {
+    let cellValue = values[i][0];
+    let cellMonthStr = "";
+
+    if (cellValue instanceof Date) {
+      let y = cellValue.getFullYear();
+      let m = ("0" + (cellValue.getMonth() + 1)).slice(-2);
+      cellMonthStr = y + "-" + m;
+    } else {
+      cellMonthStr = String(cellValue).trim().replace("'", "");
+    }
+
+    if (cellMonthStr === String(month).trim()) return i + 1;
+  }
+  return -1;
+}
+
+function jsonOutput(obj) {
+  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
+}
