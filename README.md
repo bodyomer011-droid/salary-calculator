@@ -76,17 +76,19 @@ git push -u origin main
 
 ---
 
-## النشر كرابط مباشر وتثبيته على الهاتف (Deploy & Install PWA)
+## النشر كرابط مباشر على GitHub Pages (موصى به)
 
-لعمل التطبيق كرابط مباشر HTTPS قابل للتثبيت كـ **App** على الهاتف، يمكنك استخدام أي من الخيارات التالية مجاناً:
+المشروع يحتوي بالفعل على ملف `.github/workflows/deploy.yml` جاهز للنشر التلقائي:
 
-### الخيار الأسرع: Vercel أو Netlify (موصى به)
-1. ادخل إلى [vercel.com](https://vercel.com) أو [netlify.com](https://netlify.com) وسجّل الدخول بحساب GitHub.
-2. اختر مستودع `aln-nmer-payroll`.
-3. الإعدادات التلقائية:
-   - **Build Command**: `npm run build`
-   - **Output Directory**: `dist`
-4. اضغط **Deploy** وستحصل على رابط HTTPS مباشر يعمل فوراً على الهاتف والكمبيوتر.
+1. بعد رفع المشروع على حسابك `https://github.com/bodyomer011-droid` (مثلاً باسم `aln-nmer-payroll`).
+2. افتح المستودع على GitHub ← **Settings** ← **Pages**.
+3. من **Build and deployment → Source** اختر **GitHub Actions**.
+4. خلال دقيقة واحدة سيصبح رابط الموقع المباشر شغال على:
+   `https://bodyomer011-droid.github.io/اسم-المستودع/`
+
+### بديل سريع: Vercel أو Netlify
+1. سجّل الدخول على [vercel.com](https://vercel.com) أو [netlify.com](https://netlify.com) بحساب GitHub واختر المستودع.
+2. **Build Command**: `npm run build` · **Output Directory**: `dist`.
 
 ### التثبيت على الهاتف (Install as App)
 - **Android (Chrome / Edge)**: افتح الرابط المباشر واضغط زر **تثبيت التطبيق (Install App)** داخل التطبيق، أو من قائمة المتصفح `(⋮)` اختر **Install app**.
