@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, LogIn, Play, UserPlus, X } from 'lucide-react';
+import { Eye, EyeOff, LogIn, Play, Send, UserPlus, X } from 'lucide-react';
+import { submitAccessRequestAPI } from '../lib/api';
 import { BrandLogo } from './BrandLogo';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -24,6 +25,8 @@ export const LoginView: React.FC<LoginViewProps> = ({
   const [reqName, setReqName] = useState('');
   const [reqUser, setReqUser] = useState('');
   const [reqPhone, setReqPhone] = useState('');
+  const [reqNote, setReqNote] = useState('');
+  const [submittingReq, setSubmittingReq] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -34,17 +37,36 @@ export const LoginView: React.FC<LoginViewProps> = ({
     await onLogin(username.trim(), password.trim());
   };
 
-  const handleRequestSubmit = (e: React.FormEvent) => {
+  const handleRequestSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!reqName.trim() || !reqUser.trim() || !reqPhone.trim()) {
-      onNotify('error', 'املأ جميع الحقول');
+      onNotify('error', 'املأ الاسم واسم المستخدم ورقم الهاتف');
       return;
     }
-    onNotify('success', `تم تسجيل طلب (${reqUser.trim()}) — سيتم التواصل معك قريباً`);
-    setRequestOpen(false);
-    setReqName('');
-    setReqUser('');
-    setReqPhone('');
+
+    setSubmittingReq(true);
+    try {
+      const res = await submitAccessRequestAPI({
+        fullName: reqName.trim(),
+        username: reqUser.trim(),
+        phone: reqPhone.trim(),
+        note: reqNote.trim(),
+      });
+      if (res.status === 'success') {
+        onNotify('success', `تم إرسال الطلب بنجاح (${res.id || reqUser.trim()}) — سيتم التفعيل قريباً`);
+        setRequestOpen(false);
+        setReqName('');
+        setReqUser('');
+        setReqPhone('');
+        setReqNote('');
+      } else {
+        onNotify('error', res.message || 'تعذر إرسال الطلب');
+      }
+    } catch {
+      onNotify('error', 'فشل الاتصال بالخادم — حاول مرة أخرى');
+    } finally {
+      setSubmittingReq(false);
+    }
   };
 
   return (
@@ -137,13 +159,15 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
       {requestOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4"
-          onClick={() => setRequestOpen(false)}
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm sm:p-4"
+          onClick={() => !submittingReq && setRequestOpen(false)}
         >
           <div
-            className="w-full max-w-sm rounded-2xl bg-[#121a2b] border border-slate-700 p-5 shadow-2xl"
+            className="w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl bg-[#121a2b] border-t sm:border border-slate-700 p-5 pb-safe shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
+            <div className="w-10 h-1 rounded-full bg-slate-700 mx-auto mb-4 sm:hidden" />
+
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-base font-bold text-white">Request Access · طلب حساب</h2>
               <button
@@ -178,11 +202,20 @@ export const LoginView: React.FC<LoginViewProps> = ({
                 placeholder="رقم الهاتف / WhatsApp"
                 className="w-full min-h-[44px] rounded-xl bg-[#0b111e] border border-slate-700 px-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-400"
               />
+              <input
+                type="text"
+                value={reqNote}
+                onChange={(e) => setReqNote(e.target.value)}
+                placeholder="ملاحظة (اختياري)"
+                className="w-full min-h-[44px] rounded-xl bg-[#0b111e] border border-slate-700 px-3 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:border-teal-400"
+              />
               <button
                 type="submit"
-                className="w-full min-h-[44px] rounded-xl bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-sm transition-colors cursor-pointer"
+                disabled={submittingReq}
+                className="w-full min-h-[46px] rounded-xl bg-teal-400 hover:bg-teal-300 disabled:opacity-60 text-slate-950 font-bold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
               >
-                إرسال الطلب
+                <Send className="w-4 h-4" />
+                <span>{submittingReq ? 'جاري الإرسال...' : 'إرسال الطلب'}</span>
               </button>
             </form>
           </div>

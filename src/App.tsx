@@ -5,11 +5,13 @@ import {
   CalendarCheck2,
   CloudUpload,
   LogOut,
+  ShieldCheck,
   SlidersHorizontal,
   Wrench,
   X,
 } from 'lucide-react';
 import { ActionPalette } from './components/ActionPalette';
+import { AdminPanel } from './components/AdminPanel';
 import { AnnualLogModal } from './components/AnnualLogModal';
 import { BrandLogo } from './components/BrandLogo';
 import { CalendarGrid } from './components/CalendarGrid';
@@ -22,6 +24,7 @@ import { SettingsPanel } from './components/SettingsPanel';
 import { SummaryPanel } from './components/SummaryPanel';
 import {
   exportReportToSheets,
+  fetchAdminDataAPI,
   importMonthFromCloud,
   loginUser,
   saveMonthToCloud,
@@ -50,16 +53,26 @@ import {
   SalaryConfig,
   ShiftType,
   ToastNotice,
+  UserRole,
 } from './types/payroll';
 
-type MobileTab = 'calendar' | 'log' | 'summary' | 'settings';
-type DesktopView = 'workspace' | 'settings';
+type MobileTab = 'calendar' | 'log' | 'summary' | 'settings' | 'admin';
+type DesktopView = 'workspace' | 'settings' | 'admin';
 
 export default function App() {
   const [user, setUser] = useState<string | null>(() => {
     if (sessionStorage.getItem('salary_app_demo') === 'true') return 'Demo User';
     return localStorage.getItem('salary_app_user');
   });
+  const [userRole, setUserRole] = useState<UserRole>(() => {
+    if (sessionStorage.getItem('salary_app_demo') === 'true') return 'user';
+    return localStorage.getItem('salary_app_role') === 'admin' ? 'admin' : 'user';
+  });
+  const [adminToken, setAdminToken] = useState<string>(
+    () => localStorage.getItem('salary_app_admin_token') || ''
+  );
+  const [pendingReqCount, setPendingReqCount] = useState(0);
+
   const [isDemoMode, setIsDemoMode] = useState<boolean>(
     () => sessionStorage.getItem('salary_app_demo') === 'true'
   );
@@ -83,6 +96,8 @@ export default function App() {
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [noteModalDate, setNoteModalDate] = useState<string | null>(null);
   const [noteModalValue, setNoteModalValue] = useState('');
+
+  const isAdmin = !isDemoMode && userRole === 'admin' && Boolean(adminToken);
 
   const notify = useCallback((kind: ToastNotice['kind'], text: string) => {
     const id = Date.now();
@@ -144,6 +159,21 @@ export default function App() {
     [notify]
   );
 
+  // Silently fetch pending access requests count for Admin badge
+  useEffect(() => {
+    if (!user || !isAdmin) {
+      setPendingReqCount(0);
+      return;
+    }
+    fetchAdminDataAPI(user, adminToken)
+      .then((res) => {
+        if (res.status === 'success' && res.requests) {
+          setPendingReqCount(res.requests.filter((r) => r.status === 'Pending').length);
+        }
+      })
+      .catch(() => {});
+  }, [user, isAdmin, adminToken]);
+
   useEffect(() => {
     if (!user) return;
     if (isDemoMode) {
@@ -178,11 +208,19 @@ export default function App() {
     try {
       const res = await loginUser(username, password);
       if (res.status === 'success' && res.username) {
+        const role: UserRole = res.role === 'admin' ? 'admin' : 'user';
+        const token = res.token || '';
         sessionStorage.removeItem('salary_app_demo');
         localStorage.setItem('salary_app_user', res.username);
+        localStorage.setItem('salary_app_role', role);
+        if (token) localStorage.setItem('salary_app_admin_token', token);
+        else localStorage.removeItem('salary_app_admin_token');
+
         setIsDemoMode(false);
+        setUserRole(role);
+        setAdminToken(token);
         setUser(res.username);
-        notify('success', `أهلاً ${res.username}`);
+        notify('success', `أهلاً ${res.username}${role === 'admin' ? ' · Admin' : ''}`);
       } else {
         notify('error', res.message || 'بيانات الدخول غير صحيحة');
       }
@@ -196,18 +234,26 @@ export default function App() {
   const handleStartDemo = () => {
     sessionStorage.setItem('salary_app_demo', 'true');
     setIsDemoMode(true);
+    setUserRole('user');
+    setAdminToken('');
     setUser('Demo User');
     notify('info', 'Demo Mode · بيانات تجريبية');
   };
 
   const handleLogout = () => {
     localStorage.removeItem('salary_app_user');
+    localStorage.removeItem('salary_app_role');
+    localStorage.removeItem('salary_app_admin_token');
     sessionStorage.removeItem('salary_app_demo');
     setUser(null);
+    setUserRole('user');
+    setAdminToken('');
     setIsDemoMode(false);
     setDaysData({});
     setSelectedType(null);
     setActiveDaySheet(null);
+    setDesktopView('workspace');
+    setMobileTab('calendar');
   };
 
   const handleConfigChange = (next: SalaryConfig) => {
@@ -218,7 +264,6 @@ export default function App() {
   const addEntryToDay = (dateKey: string, type: string) => {
     setDaysData((prev) => {
       const existing = normalizeEntries(prev[dateKey]);
-      // Prevent duplicating Annual or Day Off on the same date
       if (
         (type === 'annual' || type === 'dayoff') &&
         existing.some((e) => e.split('|')[0] === type)
@@ -290,7 +335,6 @@ export default function App() {
 
   const handleJumpToDate = (dateKey: string) => {
     const [y, m, d] = dateKey.split('-').map(Number);
-    // Dates >= 26 belong to the following payroll cycle month
     const targetDate = d >= 26 ? new Date(y, m, 1) : new Date(y, m - 1, 1);
     const targetMonth = `${targetDate.getFullYear()}-${String(
       targetDate.getMonth() + 1
@@ -399,7 +443,6 @@ export default function App() {
     notify('info', 'تم مسح بيانات الشهر');
   };
 
-  // Show Login View if not authenticated
   if (!user) {
     return (
       <>
@@ -455,8 +498,19 @@ export default function App() {
                 desktopView === 'settings' ? 'text-teal-400' : 'hover:text-slate-100'
               }`}
             >
-              الإعدادات والمزامنة
+              الإعدادات
             </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setDesktopView('admin')}
+                className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  desktopView === 'admin' ? 'text-teal-400' : 'hover:text-slate-100'
+                }`}
+              >
+                Admin{pendingReqCount > 0 ? ` (${pendingReqCount})` : ''}
+              </button>
+            )}
           </nav>
 
           {/* Zone 3: Primary Action */}
@@ -488,101 +542,120 @@ export default function App() {
 
       {/* Main Content */}
       <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
-        {/* Upgraded Month & Cycle Date Display */}
-        <MonthDateNavigator
-          month={month}
-          onChange={setMonth}
-          username={user}
-          isDemoMode={isDemoMode}
-        />
+        {/* Show Month Navigator + KPI Strip except when focused on Admin view */}
+        {desktopView !== 'admin' && mobileTab !== 'admin' && (
+          <>
+            <MonthDateNavigator
+              month={month}
+              onChange={setMonth}
+              username={user}
+              isDemoMode={isDemoMode}
+            />
 
-        {/* Quiet Context Line */}
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-slate-200">{user}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-en">Primary Shift: Night</span>
-            {isDemoMode && (
-              <>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-slate-200">{user}</span>
+                {isAdmin && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-en text-teal-400 font-semibold">Admin</span>
+                  </>
+                )}
                 <span aria-hidden="true">·</span>
-                <span className="text-amber-400 font-semibold">Demo</span>
-              </>
-            )}
-          </div>
-          {selectedType && (
-            <div className="flex items-center gap-2 text-teal-300 font-semibold">
-              <span>الأداة النشطة: {getEntryDisplayText(selectedType)}</span>
+                <span className="font-en">Primary Shift: Night</span>
+                {isDemoMode && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="text-amber-400 font-semibold">Demo</span>
+                  </>
+                )}
+              </div>
+              {selectedType && (
+                <div className="flex items-center gap-2 text-teal-300 font-semibold">
+                  <span>الأداة النشطة: {getEntryDisplayText(selectedType)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType(null)}
+                    className="text-slate-400 hover:text-white underline cursor-pointer"
+                  >
+                    إلغاء
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <section
+              className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${
+                mobileTab === 'settings' ? 'hidden lg:grid' : 'grid'
+              }`}
+            >
+              <KpiCard
+                label="صافي المرتب"
+                sub={`${summary.hourlyRate.toFixed(1)}/h`}
+                value={`${summary.grandTotal.toLocaleString('en-US', {
+                  maximumFractionDigits: 0,
+                })} EGP`}
+                tone="text-emerald-400"
+              />
+
               <button
                 type="button"
-                onClick={() => setSelectedType(null)}
-                className="text-slate-400 hover:text-white underline cursor-pointer"
+                onClick={() => setAnnualModalOpen(true)}
+                className="rounded-xl bg-[#121a2b] hover:bg-[#162136] border border-cyan-500/35 hover:border-cyan-400/70 p-3.5 text-right transition-colors cursor-pointer"
               >
-                إلغاء
+                <div className="flex items-center justify-between gap-1 text-[11px] text-cyan-300">
+                  <span className="inline-flex items-center gap-1 truncate font-semibold">
+                    <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>رصيد Annual</span>
+                  </span>
+                  <span className="font-num opacity-80 shrink-0">{annualStats.year}</span>
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-1">
+                  <span
+                    className={`font-num text-lg sm:text-xl font-extrabold ${
+                      annualStats.remaining < 0 ? 'text-rose-400' : 'text-cyan-300'
+                    }`}
+                  >
+                    {annualStats.remaining} / {annualStats.quota}
+                  </span>
+                  <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                    مستخدم {annualStats.used}
+                  </span>
+                </div>
               </button>
-            </div>
-          )}
-        </div>
 
-        {/* Top KPI Strip (4 Balanced Cards Including Prominent Annual Balance) */}
-        <section
-          className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${
-            mobileTab === 'settings' ? 'hidden lg:grid' : 'grid'
-          }`}
-        >
-          <KpiCard
-            label="صافي المرتب"
-            sub={`${summary.hourlyRate.toFixed(1)}/h`}
-            value={`${summary.grandTotal.toLocaleString('en-US', {
-              maximumFractionDigits: 0,
-            })} EGP`}
-            tone="text-emerald-400"
-          />
+              <KpiCard
+                label="أيام إضافية"
+                sub="Extra Days"
+                value={summary.extraDaysLabel}
+                tone="text-slate-100"
+              />
 
-          {/* Interactive Annual Balance Card (Jan–Dec) */}
-          <button
-            type="button"
-            onClick={() => setAnnualModalOpen(true)}
-            className="rounded-xl bg-[#121a2b] hover:bg-[#162136] border border-cyan-500/35 hover:border-cyan-400/70 p-3.5 text-right transition-colors cursor-pointer"
-          >
-            <div className="flex items-center justify-between gap-1 text-[11px] text-cyan-300">
-              <span className="inline-flex items-center gap-1 truncate font-semibold">
-                <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" />
-                <span>رصيد Annual</span>
-              </span>
-              <span className="font-num opacity-80 shrink-0">{annualStats.year}</span>
-            </div>
-            <div className="mt-1.5 flex items-baseline justify-between gap-1">
-              <span
-                className={`font-num text-lg sm:text-xl font-extrabold ${
-                  annualStats.remaining < 0 ? 'text-rose-400' : 'text-cyan-300'
-                }`}
-              >
-                {annualStats.remaining} / {annualStats.quota}
-              </span>
-              <span className="text-[11px] text-slate-400 whitespace-nowrap">
-                مستخدم {annualStats.used}
-              </span>
-            </div>
-          </button>
+              <KpiCard
+                label="الخصومات"
+                sub="Deductions"
+                value={
+                  summary.netDeductions > 0
+                    ? `-${summary.netDeductions.toFixed(0)} EGP`
+                    : '0 EGP'
+                }
+                tone={summary.netDeductions > 0 ? 'text-rose-400' : 'text-slate-400'}
+              />
+            </section>
+          </>
+        )}
 
-          <KpiCard
-            label="أيام إضافية"
-            sub="Extra Days"
-            value={summary.extraDaysLabel}
-            tone="text-slate-100"
-          />
-
-          <KpiCard
-            label="الخصومات"
-            sub="Deductions"
-            value={
-              summary.netDeductions > 0
-                ? `-${summary.netDeductions.toFixed(0)} EGP`
-                : '0 EGP'
-            }
-            tone={summary.netDeductions > 0 ? 'text-rose-400' : 'text-slate-400'}
-          />
-        </section>
+        {/* DESKTOP ADMIN VIEW */}
+        {desktopView === 'admin' && isAdmin && (
+          <div className="hidden lg:block max-w-4xl">
+            <AdminPanel
+              adminUser={user}
+              adminToken={adminToken}
+              onNotify={notify}
+              onPendingCountChange={setPendingReqCount}
+            />
+          </div>
+        )}
 
         {/* DESKTOP SETTINGS VIEW */}
         {desktopView === 'settings' && (
@@ -608,7 +681,6 @@ export default function App() {
         {desktopView === 'workspace' && (
           <div className="hidden lg:grid lg:grid-cols-12 gap-6 items-start">
             <div className="lg:col-span-8 space-y-5">
-              {/* Quick-Apply Action Palette */}
               <section className="rounded-2xl bg-[#121a2b] border border-slate-800 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-sm font-bold text-white">إدخال سريع · Quick Log</h2>
@@ -624,7 +696,6 @@ export default function App() {
                 />
               </section>
 
-              {/* Calendar */}
               <section className="rounded-2xl bg-[#121a2b] border border-slate-800 p-4">
                 <div className="flex items-center justify-between mb-3">
                   <h2 className="text-sm font-bold text-white">جدول الأيام · Cycle 26–25</h2>
@@ -655,7 +726,7 @@ export default function App() {
           </div>
         )}
 
-        {/* MOBILE VIEWS (Tab-driven) */}
+        {/* MOBILE VIEWS */}
         <div className="lg:hidden space-y-4">
           {mobileTab === 'calendar' && (
             <section className="space-y-3">
@@ -736,12 +807,21 @@ export default function App() {
               busy={!!busyText}
             />
           )}
+
+          {mobileTab === 'admin' && isAdmin && (
+            <AdminPanel
+              adminUser={user}
+              adminToken={adminToken}
+              onNotify={notify}
+              onPendingCountChange={setPendingReqCount}
+            />
+          )}
         </div>
       </main>
 
       {/* Mobile Fixed Bottom Navigation Bar */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0d1424]/95 backdrop-blur-md border-t border-slate-800 pb-safe">
-        <div className="grid grid-cols-4 h-16">
+        <div className={`grid ${isAdmin ? 'grid-cols-5' : 'grid-cols-4'} h-16`}>
           <MobileNavItem
             active={mobileTab === 'calendar'}
             icon={<CalendarIcon className="w-5 h-5" />}
@@ -766,6 +846,14 @@ export default function App() {
             label="الإعدادات"
             onClick={() => setMobileTab('settings')}
           />
+          {isAdmin && (
+            <MobileNavItem
+              active={mobileTab === 'admin'}
+              icon={<ShieldCheck className="w-5 h-5" />}
+              label={pendingReqCount > 0 ? `Admin (${pendingReqCount})` : 'Admin'}
+              onClick={() => setMobileTab('admin')}
+            />
+          )}
         </div>
       </nav>
 
@@ -782,7 +870,7 @@ export default function App() {
         onClearDay={clearSingleDay}
       />
 
-      {/* Annual Leave Log Modal (Jan–Dec) */}
+      {/* Annual Leave Log Modal */}
       <AnnualLogModal
         open={annualModalOpen}
         stats={annualStats}
@@ -790,7 +878,7 @@ export default function App() {
         onJumpToDate={handleJumpToDate}
       />
 
-      {/* Quick Note Modal (when Note tool is active) */}
+      {/* Quick Note Modal */}
       {noteModalDate && (
         <div
           className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 backdrop-blur-sm p-4"
@@ -918,7 +1006,7 @@ const MobileNavItem: React.FC<{
     }`}
   >
     {icon}
-    <span className="text-[11px] font-semibold">{label}</span>
+    <span className="text-[10px] font-semibold whitespace-nowrap">{label}</span>
   </button>
 );
 

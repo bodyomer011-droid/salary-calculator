@@ -1,4 +1,20 @@
 export type ShiftType = 'night' | 'morning' | 'overnight';
+export type UserRole = 'admin' | 'user';
+
+export interface AccessRequestRecord {
+  id: string;
+  date: string;
+  fullName: string;
+  username: string;
+  phone: string;
+  note: string;
+  status: 'Pending' | 'Approved' | 'Rejected' | string;
+}
+
+export interface ManagedUserRecord {
+  username: string;
+  role: UserRole;
+}
 
 export interface SalaryConfig {
   base: number;

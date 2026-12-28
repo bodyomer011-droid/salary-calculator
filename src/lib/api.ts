@@ -1,4 +1,10 @@
-import { DaysData, SalaryConfig } from '../types/payroll';
+import {
+  AccessRequestRecord,
+  DaysData,
+  ManagedUserRecord,
+  SalaryConfig,
+  UserRole,
+} from '../types/payroll';
 import { normalizeEntries } from './payroll';
 
 export const GOOGLE_SCRIPT_URL =
@@ -8,6 +14,8 @@ export const GOOGLE_SCRIPT_URL =
 export interface LoginResponse {
   status: 'success' | 'error';
   username?: string;
+  role?: UserRole;
+  token?: string;
   message?: string;
 }
 
@@ -27,7 +35,15 @@ export interface ImportResponse {
 
 export interface BasicResponse {
   status: 'success' | 'error';
+  id?: string;
   message?: string;
+}
+
+export interface AdminDataResponse {
+  status: 'success' | 'error';
+  message?: string;
+  requests?: AccessRequestRecord[];
+  users?: ManagedUserRecord[];
 }
 
 export async function loginUser(username: string, password: string): Promise<LoginResponse> {
@@ -93,6 +109,105 @@ export async function exportReportToSheets(
       month,
       summaryRows,
       dailyRows,
+    }),
+  });
+  return (await res.json()) as BasicResponse;
+}
+
+export async function submitAccessRequestAPI(payload: {
+  fullName: string;
+  username: string;
+  phone: string;
+  note?: string;
+}): Promise<BasicResponse> {
+  const res = await fetch(GOOGLE_SCRIPT_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      action: 'requestAccess',
+      ...payload,
+    }),
+  });
+  return (await res.json()) as BasicResponse;
+}
+
+export async function fetchAdminDataAPI(
+  adminUser: string,
+  token: string
+): Promise<AdminDataResponse> {
+  const res = await fetch(GOOGLE_SCRIPT_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      action: 'adminGetData',
+      adminUser,
+      token,
+    }),
+  });
+  return (await res.json()) as AdminDataResponse;
+}
+
+export async function approveAccessRequestAPI(
+  adminUser: string,
+  token: string,
+  payload: { requestId: string; username: string; password: string; role: UserRole }
+): Promise<BasicResponse> {
+  const res = await fetch(GOOGLE_SCRIPT_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      action: 'adminApproveRequest',
+      adminUser,
+      token,
+      ...payload,
+    }),
+  });
+  return (await res.json()) as BasicResponse;
+}
+
+export async function rejectAccessRequestAPI(
+  adminUser: string,
+  token: string,
+  requestId: string
+): Promise<BasicResponse> {
+  const res = await fetch(GOOGLE_SCRIPT_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      action: 'adminRejectRequest',
+      adminUser,
+      token,
+      requestId,
+    }),
+  });
+  return (await res.json()) as BasicResponse;
+}
+
+export async function addUserAPI(
+  adminUser: string,
+  token: string,
+  payload: { username: string; password: string; role: UserRole }
+): Promise<BasicResponse> {
+  const res = await fetch(GOOGLE_SCRIPT_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      action: 'adminAddUser',
+      adminUser,
+      token,
+      ...payload,
+    }),
+  });
+  return (await res.json()) as BasicResponse;
+}
+
+export async function deleteUserAPI(
+  adminUser: string,
+  token: string,
+  username: string
+): Promise<BasicResponse> {
+  const res = await fetch(GOOGLE_SCRIPT_URL, {
+    method: 'POST',
+    body: JSON.stringify({
+      action: 'adminDeleteUser',
+      adminUser,
+      token,
+      username,
     }),
   });
   return (await res.json()) as BasicResponse;
