@@ -14,6 +14,7 @@ const SPREADSHEET_ID = '1543xH4r2AhQFIQto4FPRU8nMZ8nbgb2Jg-hUIm3JGbE';
 const USERS_SHEET_NAME = 'Users';
 const REQUESTS_SHEET_NAME = 'Requests';
 const ADMIN_EMAIL = 'bodyomer011@gmail.com';
+const ADMIN_USERNAMES = ['عبد الرحمن عمر', 'عبدالرحمن عمر', 'abdelrahman omar'];
 
 function getTargetSpreadsheet() {
   return SpreadsheetApp.openById(SPREADSHEET_ID);
@@ -50,9 +51,18 @@ function doPost(e) {
 }
 
 // ========================= AUTH & ADMIN TOKEN =========================
+function normalizeName(str) {
+  return String(str || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
 function isUserAdmin(values, rowIdx) {
   const roleCell = values[rowIdx] && values[rowIdx][2] ? String(values[rowIdx][2]).trim().toLowerCase() : '';
   if (roleCell === 'admin') return true;
+
+  const userNameNorm = normalizeName(values[rowIdx] && values[rowIdx][0]);
+  for (let k = 0; k < ADMIN_USERNAMES.length; k++) {
+    if (userNameNorm === normalizeName(ADMIN_USERNAMES[k])) return true;
+  }
 
   // Fallback: if no row in Users has explicit "admin" role, treat Row 2 (index 1) as Admin
   let hasExplicitAdmin = false;

@@ -9,7 +9,7 @@ import { normalizeEntries } from './payroll';
 
 export const GOOGLE_SCRIPT_URL =
   import.meta.env.VITE_GOOGLE_SCRIPT_URL ||
-  'https://script.google.com/macros/s/AKfycbzXm33Ig4lIq6fLZl5Mny4izYal6sSQvKaJ6npzqhJ3ek3Gq_SYs63MmvW2xAOtKuw-5A/exec';
+  'https://script.google.com/macros/s/AKfycbwbZIy6A51Hs5Qtq-IrqujcwdZcjiPH4vBAJCDUH7clq0Cf4ZC_OUVrljzE6_O_o6oq/exec';
 
 export interface LoginResponse {
   status: 'success' | 'error';
