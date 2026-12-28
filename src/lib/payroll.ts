@@ -1,16 +1,30 @@
-import { DaysData, PendingMonthAlert, SalaryConfig, SalarySummary, ShiftType, StoredMonthData } from '../types/payroll';
+import {
+  AnnualLeaveStats,
+  DaysData,
+  PendingMonthAlert,
+  SalaryConfig,
+  SalarySummary,
+  ShiftType,
+  StoredMonthData,
+} from '../types/payroll';
 
 export const DEFAULT_CONFIG: SalaryConfig = {
   base: 6484,
   days: 26,
   hours: 8,
   bonus: 300,
+  annualQuota: 14,
 };
 
-export const SHIFT_OPTIONS: { id: ShiftType; ar: string; en: string }[] = [
-  { id: 'morning', ar: 'صباحي', en: 'AM' },
-  { id: 'night', ar: 'مسائي', en: 'PM' },
-  { id: 'overnight', ar: 'سهر', en: 'Night' },
+export const SHIFT_OPTIONS: {
+  id: ShiftType;
+  label: string;
+  tag: string;
+  isPrimary: boolean;
+}[] = [
+  { id: 'night', label: 'Night', tag: 'أساسي', isPrimary: true },
+  { id: 'morning', label: 'Morning', tag: 'إضافي', isPrimary: false },
+  { id: 'overnight', label: 'Overnight', tag: 'إضافي', isPrimary: false },
 ];
 
 export const OT_HOURS_LIST = [0.5, 1, 2, 3, 4, 5, 6, 7, 8];
@@ -18,9 +32,43 @@ export const ADJUST_HOURS_LIST = [0.5, 1, 2, 3, 4, 5];
 
 export const AR_DAYS = ['أحد', 'إثنين', 'ثلاثاء', 'أربعاء', 'خميس', 'جمعة', 'سبت'];
 
+export const MONTHS_META = [
+  { num: 1, ar: 'يناير', en: 'Jan' },
+  { num: 2, ar: 'فبراير', en: 'Feb' },
+  { num: 3, ar: 'مارس', en: 'Mar' },
+  { num: 4, ar: 'أبريل', en: 'Apr' },
+  { num: 5, ar: 'مايو', en: 'May' },
+  { num: 6, ar: 'يونيو', en: 'Jun' },
+  { num: 7, ar: 'يوليو', en: 'Jul' },
+  { num: 8, ar: 'أغسطس', en: 'Aug' },
+  { num: 9, ar: 'سبتمبر', en: 'Sep' },
+  { num: 10, ar: 'أكتوبر', en: 'Oct' },
+  { num: 11, ar: 'نوفمبر', en: 'Nov' },
+  { num: 12, ar: 'ديسمبر', en: 'Dec' },
+];
+
 export function getCurrentMonthKey(): string {
   const now = new Date();
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function shiftMonthKey(monthStr: string, delta: number): string {
+  const [y, m] = monthStr.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
+export function formatMonthTitle(monthStr: string): { ar: string; en: string; year: number } {
+  const [y, m] = monthStr.split('-').map(Number);
+  const meta = MONTHS_META[(m || 1) - 1] || MONTHS_META[0];
+  return { ar: meta.ar, en: meta.en, year: y };
+}
+
+export function formatCycleSpan(monthStr: string): string {
+  const { start, end } = getCycleDateRange(monthStr);
+  const sm = MONTHS_META[start.getMonth()]?.en || '';
+  const em = MONTHS_META[end.getMonth()]?.en || '';
+  return `${start.getDate()} ${sm} ${start.getFullYear()} → ${end.getDate()} ${em} ${end.getFullYear()}`;
 }
 
 export function formatDateKey(date: Date): string {
@@ -54,20 +102,22 @@ export function normalizeEntries(raw: string[] | string | undefined): string[] {
 export function parseEntry(entry: string): { type: string; shift: ShiftType } {
   const [type, rawShift] = entry.split('|');
   const shift: ShiftType =
-    rawShift === 'night' || rawShift === 'overnight' ? rawShift : 'morning';
+    rawShift === 'morning' || rawShift === 'overnight' || rawShift === 'night'
+      ? rawShift
+      : 'night';
   return { type, shift };
 }
 
 export function getShiftLabel(shift: ShiftType): string {
-  if (shift === 'night') return 'مسائي';
-  if (shift === 'overnight') return 'سهر';
-  return 'صباحي';
+  if (shift === 'morning') return 'Morning';
+  if (shift === 'overnight') return 'Overnight';
+  return 'Night';
 }
 
 export function getShiftShortCode(shift: ShiftType): string {
-  if (shift === 'night') return 'PM';
-  if (shift === 'overnight') return 'N';
-  return 'AM';
+  if (shift === 'morning') return 'M';
+  if (shift === 'overnight') return 'ON';
+  return 'N';
 }
 
 export function getEntryDisplayText(type: string): string {
@@ -76,6 +126,7 @@ export function getEntryDisplayText(type: string): string {
   if (type.endsWith('h*2')) return `${type.replace('h*2', '')}h ×2`;
   if (type.endsWith('h*1.5')) return `${type.replace('h*1.5', '')}h ×1.5`;
   if (type === 'dayoff') return 'Day Off · راحة';
+  if (type === 'annual') return 'Annual · سنوي';
   if (type === 'holiday*2') return 'Double Paid';
   if (type === 'friday*2') return 'Friday ×2';
   if (type === 'double*1') return 'Double +1d';
@@ -98,6 +149,7 @@ export function getEntryDisplayText(type: string): string {
 }
 
 export function getEntryTone(type: string, shift: ShiftType): string {
+  if (type === 'annual') return 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45';
   if (type.startsWith('deduct')) return 'bg-rose-500/20 text-rose-200 border-rose-500/35';
   if (type.startsWith('comp')) return 'bg-sky-500/20 text-sky-200 border-sky-500/35';
   if (type === 'holiday*2' || type === 'friday*2' || type === 'double*1') {
@@ -105,9 +157,9 @@ export function getEntryTone(type: string, shift: ShiftType): string {
   }
   if (type === 'dayoff') return 'bg-amber-500/20 text-amber-200 border-amber-500/35';
   if (type.startsWith('comment*')) return 'bg-slate-700/70 text-slate-200 border-slate-500/40';
-  if (shift === 'night') return 'bg-violet-500/20 text-violet-200 border-violet-500/35';
+  if (shift === 'morning') return 'bg-amber-500/20 text-amber-200 border-amber-500/35';
   if (shift === 'overnight') return 'bg-blue-500/20 text-blue-200 border-blue-500/35';
-  return 'bg-teal-500/20 text-teal-200 border-teal-500/35';
+  return 'bg-violet-500/20 text-violet-200 border-violet-500/35';
 }
 
 function formatDaysAndHours(days: number, hours: number): string {
@@ -241,6 +293,89 @@ export function calculateSalarySummary(
   };
 }
 
+/**
+ * Counts unique Annual Leave dates across Jan 1 – Dec 31 of the selected year
+ * from all saved months in localStorage + the currently loaded month in memory.
+ */
+export function calculateAnnualLeaveStats(
+  username: string | null,
+  isDemoMode: boolean,
+  selectedMonth: string,
+  currentDaysData: DaysData,
+  quota: number = DEFAULT_CONFIG.annualQuota
+): AnnualLeaveStats {
+  const year = Number(selectedMonth.split('-')[0]) || new Date().getFullYear();
+  const yearPrefix = `${year}-`;
+  const annualDates = new Set<string>();
+
+  const collectFromDays = (daysMap: DaysData | undefined) => {
+    if (!daysMap) return;
+    Object.entries(daysMap).forEach(([dateKey, rawVal]) => {
+      if (!dateKey.startsWith(yearPrefix)) return;
+      const entries = normalizeEntries(rawVal as string[] | string);
+      if (entries.some((e) => e.split('|')[0] === 'annual')) {
+        annualDates.add(dateKey);
+      }
+    });
+  };
+
+  if (username && !isDemoMode) {
+    const prefix = `sal_${username}_`;
+    const currentKey = getLocalStorageKey(username, selectedMonth);
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (!key || !key.startsWith(prefix) || key === currentKey) continue;
+      try {
+        const stored = JSON.parse(localStorage.getItem(key) || 'null');
+        if (stored?.days) collectFromDays(stored.days);
+      } catch {
+        // Ignore malformed cache
+      }
+    }
+  }
+
+  collectFromDays(currentDaysData);
+
+  const sortedDates = Array.from(annualDates).sort();
+  const safeQuota = Math.max(0, Number(quota) || 14);
+  const used = sortedDates.length;
+  const remaining = safeQuota - used;
+
+  return {
+    year,
+    quota: safeQuota,
+    used,
+    remaining,
+    dates: sortedDates,
+  };
+}
+
+export function getSavedMonthsForYear(
+  username: string | null,
+  isDemoMode: boolean,
+  year: number
+): Set<number> {
+  const set = new Set<number>();
+  if (!username || isDemoMode) return set;
+  const prefix = `sal_${username}_${year}-`;
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key || !key.startsWith(prefix)) continue;
+    const m = Number(key.replace(prefix, ''));
+    if (m >= 1 && m <= 12) {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+        if (parsed?.days && Object.keys(parsed.days).length > 0) {
+          set.add(m);
+        }
+      } catch {
+        // Ignore
+      }
+    }
+  }
+  return set;
+}
+
 export function generateDemoMonthData(monthStr: string): DaysData {
   const days = getCycleDays(monthStr);
   const sample: DaysData = {};
@@ -250,17 +385,19 @@ export function generateDemoMonthData(monthStr: string): DaysData {
     const dow = loop.getDay();
 
     if (dow === 5 && idx === 4) {
-      sample[key] = ['friday*2|morning', '2h*2|morning'];
+      sample[key] = ['friday*2|night', '2h*2|morning'];
     } else if (dow === 5) {
-      sample[key] = ['dayoff|morning'];
+      sample[key] = ['dayoff|night'];
     } else if (idx === 2) {
-      sample[key] = ['2h*2|morning', 'comment*Shift cover|morning'];
+      sample[key] = ['2h*2|morning', 'comment*Morning cover|morning'];
     } else if (idx === 6) {
       sample[key] = ['3h*1.5|night'];
+    } else if (idx === 9) {
+      sample[key] = ['annual|night'];
     } else if (idx === 10) {
-      sample[key] = ['deduct*1d|morning', 'comment*إجازة عارضة|morning'];
+      sample[key] = ['annual|night'];
     } else if (idx === 12) {
-      sample[key] = ['comp*1d|morning', '1h*2|morning'];
+      sample[key] = ['comp*1d|night', '1h*2|morning'];
     } else if (idx === 17) {
       sample[key] = ['holiday*2|overnight'];
     } else if (idx === 21) {
@@ -277,15 +414,20 @@ export function getLocalStorageKey(username: string, month: string): string {
   return `sal_${username}_${month}`;
 }
 
-export function loadLocalMonth(username: string, month: string): StoredMonthData | null {
+export function loadLocalMonth(username: string, month: string): { days: DaysData; conf: SalaryConfig } | null {
   try {
     const raw = localStorage.getItem(getLocalStorageKey(username, month));
     if (!raw) return null;
-    const parsed = JSON.parse(raw);
+    const parsed: StoredMonthData = JSON.parse(raw);
     const normalizedDays: DaysData = {};
     Object.entries(parsed.days || {}).forEach(([k, v]) => {
       normalizedDays[k] = normalizeEntries(v as string[] | string);
     });
+    const savedAnnualQuota = Number(
+      localStorage.getItem(`sal_annual_quota_${username}`) ||
+        parsed.conf?.annualQuota ||
+        DEFAULT_CONFIG.annualQuota
+    );
     return {
       days: normalizedDays,
       conf: {
@@ -293,6 +435,7 @@ export function loadLocalMonth(username: string, month: string): StoredMonthData
         days: Number(parsed.conf?.days ?? DEFAULT_CONFIG.days),
         hours: Number(parsed.conf?.hours ?? DEFAULT_CONFIG.hours),
         bonus: Number(parsed.conf?.bonus ?? DEFAULT_CONFIG.bonus),
+        annualQuota: Number.isFinite(savedAnnualQuota) ? savedAnnualQuota : DEFAULT_CONFIG.annualQuota,
       },
     };
   } catch {
@@ -310,6 +453,7 @@ export function saveLocalMonth(
     getLocalStorageKey(username, month),
     JSON.stringify({ days, conf })
   );
+  localStorage.setItem(`sal_annual_quota_${username}`, String(conf.annualQuota || 14));
 }
 
 export function scanPendingCompensations(
@@ -335,6 +479,7 @@ export function scanPendingCompensations(
           days: Number(stored.conf?.days || 26),
           hours: Number(stored.conf?.hours || 8),
           bonus: Number(stored.conf?.bonus || 0),
+          annualQuota: Number(stored.conf?.annualQuota || 14),
         },
         month
       );

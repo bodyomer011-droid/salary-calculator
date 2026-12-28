@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MessageSquare, Moon, Sun, Sunset, Trash2 } from 'lucide-react';
+import { CalendarCheck2, MessageSquare, Moon, Sun, Sunset, Trash2 } from 'lucide-react';
 import { ADJUST_HOURS_LIST, OT_HOURS_LIST, SHIFT_OPTIONS } from '../lib/payroll';
 import { ShiftType } from '../types/payroll';
 
@@ -28,36 +28,36 @@ export const ActionPalette: React.FC<ActionPaletteProps> = ({
 
   const shiftIcon = (id: ShiftType) => {
     if (id === 'morning') return <Sun className="w-3.5 h-3.5 shrink-0" />;
-    if (id === 'night') return <Sunset className="w-3.5 h-3.5 shrink-0" />;
-    return <Moon className="w-3.5 h-3.5 shrink-0" />;
+    if (id === 'overnight') return <Moon className="w-3.5 h-3.5 shrink-0" />;
+    return <Sunset className="w-3.5 h-3.5 shrink-0" />;
   };
 
   return (
     <div className="space-y-3.5">
-      {/* Shift Selector */}
+      {/* Shift Selector: Night (Primary) + Morning & Overnight (Extra) */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-xs font-semibold text-slate-400">Shift · الوردية</span>
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#0b111e] border border-slate-800">
+        <span className="text-xs font-semibold text-slate-400">Shift · الشيفت</span>
+        <div className="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-[#0b111e] border border-slate-800">
           {SHIFT_OPTIONS.map((s) => {
             const active = selectedShift === s.id;
             const activeClass =
-              s.id === 'morning'
-                ? 'bg-amber-500 text-slate-950'
-                : s.id === 'night'
+              s.id === 'night'
                 ? 'bg-violet-500 text-white'
+                : s.id === 'morning'
+                ? 'bg-amber-500 text-slate-950'
                 : 'bg-blue-500 text-white';
             return (
               <button
                 key={s.id}
                 type="button"
                 onClick={() => onShiftChange(s.id)}
-                className={`min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                className={`min-h-[38px] px-3 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
                   active ? activeClass : 'text-slate-400 hover:text-slate-100'
                 }`}
               >
                 {shiftIcon(s.id)}
-                <span>{s.ar}</span>
-                <span className="font-en opacity-75 text-[11px]">{s.en}</span>
+                <span className="font-en">{s.label}</span>
+                <span className="text-[10px] opacity-80">({s.tag})</span>
               </button>
             );
           })}
@@ -260,47 +260,59 @@ export const ActionPalette: React.FC<ActionPaletteProps> = ({
               })}
             </div>
           </div>
-
-          {/* Day Off / Note / Clear */}
-          <div className="grid grid-cols-3 gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => onSelectType('dayoff')}
-              className={`min-h-[42px] rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                isSelected('dayoff')
-                  ? 'bg-amber-400 text-slate-950 border-amber-300'
-                  : 'bg-[#0b111e] text-amber-300 border-amber-500/35 hover:bg-amber-500/10'
-              }`}
-            >
-              Day Off · راحة
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectType('comment')}
-              className={`min-h-[42px] rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                isSelected('comment')
-                  ? 'bg-slate-200 text-slate-950 border-white'
-                  : 'bg-[#0b111e] text-slate-300 border-slate-700 hover:bg-slate-800'
-              }`}
-            >
-              <MessageSquare className="w-3.5 h-3.5" />
-              <span>Note</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectType('clear')}
-              className={`min-h-[42px] rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer ${
-                isSelected('clear')
-                  ? 'bg-rose-600 text-white border-rose-500'
-                  : 'bg-[#0b111e] text-rose-400 border-rose-500/35 hover:bg-rose-500/10'
-              }`}
-            >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>مسح يوم</span>
-            </button>
-          </div>
         </div>
       )}
+
+      {/* Always-accessible Day Off, Annual, Note, Clear Row */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-800/80">
+        <button
+          type="button"
+          onClick={() => onSelectType('dayoff')}
+          className={`min-h-[42px] rounded-xl border text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+            isSelected('dayoff')
+              ? 'bg-amber-400 text-slate-950 border-amber-300'
+              : 'bg-[#0b111e] text-amber-300 border-amber-500/35 hover:bg-amber-500/10'
+          }`}
+        >
+          Day Off · راحة
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectType('annual')}
+          className={`min-h-[42px] rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+            isSelected('annual')
+              ? 'bg-cyan-400 text-slate-950 border-cyan-300'
+              : 'bg-[#0b111e] text-cyan-300 border-cyan-500/40 hover:bg-cyan-500/10'
+          }`}
+        >
+          <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" />
+          <span>Annual · سنوي</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectType('comment')}
+          className={`min-h-[42px] rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+            isSelected('comment')
+              ? 'bg-slate-200 text-slate-950 border-white'
+              : 'bg-[#0b111e] text-slate-300 border-slate-700 hover:bg-slate-800'
+          }`}
+        >
+          <MessageSquare className="w-3.5 h-3.5 shrink-0" />
+          <span>Note</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => onSelectType('clear')}
+          className={`min-h-[42px] rounded-xl border text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
+            isSelected('clear')
+              ? 'bg-rose-600 text-white border-rose-500'
+              : 'bg-[#0b111e] text-rose-400 border-rose-500/35 hover:bg-rose-500/10'
+          }`}
+        >
+          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+          <span>مسح يوم</span>
+        </button>
+      </div>
     </div>
   );
 };

@@ -58,7 +58,7 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
           <span className="font-en text-xs text-slate-400">Salary Config</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
           <div>
             <label className="block text-xs text-slate-400 mb-1.5">Base · الأساسي</label>
             <input
@@ -93,6 +93,15 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               value={config.bonus}
               onChange={(e) => updateField('bonus', e.target.value)}
               className="w-full min-h-[44px] rounded-xl bg-[#0b111e] border border-slate-700/80 px-3 font-num text-sm font-bold text-white focus:outline-none focus:border-teal-400"
+            />
+          </div>
+          <div className="col-span-2 sm:col-span-1">
+            <label className="block text-xs text-cyan-400 mb-1.5">Annual · رصيد سنوي</label>
+            <input
+              type="number"
+              value={config.annualQuota}
+              onChange={(e) => updateField('annualQuota', e.target.value)}
+              className="w-full min-h-[44px] rounded-xl bg-[#0b111e] border border-cyan-500/35 px-3 font-num text-sm font-bold text-cyan-200 focus:outline-none focus:border-cyan-400"
             />
           </div>
         </div>

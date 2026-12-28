@@ -1,11 +1,13 @@
 import React from 'react';
 import { AlertTriangle, FileSpreadsheet, FileText } from 'lucide-react';
-import { PendingMonthAlert, SalarySummary } from '../types/payroll';
+import { AnnualLeaveStats, PendingMonthAlert, SalarySummary } from '../types/payroll';
 
 interface SummaryPanelProps {
   summary: SalarySummary;
+  annualStats: AnnualLeaveStats;
   pendingAlerts: PendingMonthAlert[];
   isDemoMode: boolean;
+  onOpenAnnualLog: () => void;
   onExportPDF: () => void;
   onExportSheets: () => void;
   busy: boolean;
@@ -13,8 +15,10 @@ interface SummaryPanelProps {
 
 export const SummaryPanel: React.FC<SummaryPanelProps> = ({
   summary,
+  annualStats,
   pendingAlerts,
   isDemoMode,
+  onOpenAnnualLog,
   onExportPDF,
   onExportSheets,
   busy,
@@ -83,7 +87,7 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
         </div>
       </div>
 
-      {/* Hours & Days Balance */}
+      {/* Hours, Days & Annual Balance */}
       <div className="rounded-2xl bg-[#121a2b] border border-slate-800 p-4">
         <div className="flex items-center justify-between pb-3 mb-2 border-b border-slate-800">
           <h3 className="text-sm font-bold text-white">رصيد الساعات والأيام</h3>
@@ -91,6 +95,22 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
         </div>
 
         <div className="divide-y divide-slate-800/80 text-xs sm:text-sm">
+          <button
+            type="button"
+            onClick={onOpenAnnualLog}
+            className="w-full flex items-center justify-between gap-2 py-2.5 text-right hover:bg-slate-800/40 rounded-lg px-1 -mx-1 transition-colors cursor-pointer"
+          >
+            <span className="text-cyan-300 font-semibold">
+              Annual ({annualStats.year}) · متبقي
+            </span>
+            <span
+              className={`font-num font-bold ${
+                annualStats.remaining < 0 ? 'text-rose-400' : 'text-cyan-300'
+              }`}
+            >
+              {annualStats.remaining} / {annualStats.quota}d
+            </span>
+          </button>
           <Row label="ساعات ×2" value={`${summary.totX2Hours}h`} />
           <Row label="ساعات ليلي ×1.5" value={`${summary.totNightHours}h`} />
           <Row label="Double Paid · عيد" value={`${summary.holidayDaysCount}d`} />

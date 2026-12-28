@@ -7,6 +7,7 @@ import {
   getEntryDisplayText,
   getEntryTone,
   getShiftShortCode,
+  MONTHS_META,
   normalizeEntries,
   parseEntry,
 } from '../lib/payroll';
@@ -37,7 +38,8 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
         const entries = normalizeEntries(daysData[key]);
         const isToday = key === todayKey;
         const isFriday = dateObj.getDay() === 5;
-        const showMonthTag = dateObj.getDate() === 26 || dateObj.getDate() === 1;
+        const isMonthStart = dateObj.getDate() === 26 || dateObj.getDate() === 1;
+        const monthShort = MONTHS_META[dateObj.getMonth()]?.en || '';
 
         return (
           <div
@@ -51,7 +53,7 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                 onDayClick(key);
               }
             }}
-            className={`group rounded-xl p-2.5 min-h-[104px] flex flex-col justify-between text-right border transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
+            className={`group rounded-xl p-2.5 min-h-[108px] flex flex-col justify-between text-right border transition-colors cursor-pointer select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 ${
               isToday
                 ? 'bg-[#152236] border-teal-400/80'
                 : entries.length > 0
@@ -60,28 +62,32 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
             }`}
           >
             <div>
-              {/* Day Header */}
-              <div className="flex items-center justify-between gap-1 pb-1.5 mb-2 border-b border-slate-800/80">
-                <div className="flex items-center gap-1.5">
-                  <span className="font-num text-sm font-bold text-white">
+              {/* Upgraded Day Date Header */}
+              <div className="flex items-start justify-between gap-1 pb-1.5 mb-2 border-b border-slate-800/80">
+                <div className="flex items-baseline gap-1.5">
+                  <span className="font-num text-base font-extrabold text-white leading-none">
                     {dateObj.getDate()}
                   </span>
-                  {showMonthTag && (
-                    <span className="font-num text-[10px] font-bold text-teal-400">
-                      /{dateObj.getMonth() + 1}
-                    </span>
-                  )}
-                  {isToday && (
-                    <span className="text-[10px] font-bold text-teal-300">اليوم</span>
-                  )}
+                  <span
+                    className={`font-en text-[10px] font-bold uppercase ${
+                      isMonthStart ? 'text-teal-400' : 'text-slate-500'
+                    }`}
+                  >
+                    {monthShort}
+                  </span>
                 </div>
-                <span
-                  className={`text-[11px] font-semibold ${
-                    isFriday ? 'text-teal-400' : 'text-slate-400'
-                  }`}
-                >
-                  {AR_DAYS[dateObj.getDay()]}
-                </span>
+                <div className="flex items-center gap-1">
+                  {isToday && (
+                    <span className="text-[10px] font-bold text-teal-300">اليوم ·</span>
+                  )}
+                  <span
+                    className={`text-[11px] font-semibold ${
+                      isFriday ? 'text-teal-400' : 'text-slate-400'
+                    }`}
+                  >
+                    {AR_DAYS[dateObj.getDay()]}
+                  </span>
+                </div>
               </div>
 
               {/* Entries */}
@@ -99,9 +105,11 @@ export const CalendarGrid: React.FC<CalendarGridProps> = ({
                       >
                         <span className="truncate">{text}</span>
                         <span className="flex items-center gap-1 shrink-0">
-                          <span className="font-en text-[9px] opacity-75">
-                            {getShiftShortCode(shift)}
-                          </span>
+                          {type !== 'annual' && type !== 'dayoff' && (
+                            <span className="font-en text-[9px] opacity-80">
+                              {getShiftShortCode(shift)}
+                            </span>
+                          )}
                           <button
                             type="button"
                             onClick={(ev) => {

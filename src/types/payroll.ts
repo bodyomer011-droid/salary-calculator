@@ -1,17 +1,18 @@
-export type ShiftType = 'morning' | 'night' | 'overnight';
+export type ShiftType = 'night' | 'morning' | 'overnight';
 
 export interface SalaryConfig {
   base: number;
   days: number;
   hours: number;
   bonus: number;
+  annualQuota: number;
 }
 
 export type DaysData = Record<string, string[]>;
 
 export interface StoredMonthData {
   days: DaysData;
-  conf: SalaryConfig;
+  conf: Partial<SalaryConfig>;
 }
 
 export interface SalarySummary {
@@ -33,6 +34,14 @@ export interface SalarySummary {
   extraDaysLabel: string;
   netDaysLabel: string;
   isNetNegative: boolean;
+}
+
+export interface AnnualLeaveStats {
+  year: number;
+  quota: number;
+  used: number;
+  remaining: number;
+  dates: string[];
 }
 
 export interface PendingMonthAlert {

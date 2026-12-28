@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   Calendar as CalendarIcon,
+  CalendarCheck2,
   CloudUpload,
   LogOut,
   SlidersHorizontal,
@@ -9,10 +10,12 @@ import {
   X,
 } from 'lucide-react';
 import { ActionPalette } from './components/ActionPalette';
+import { AnnualLogModal } from './components/AnnualLogModal';
 import { BrandLogo } from './components/BrandLogo';
 import { CalendarGrid } from './components/CalendarGrid';
 import { DayBottomSheet } from './components/DayBottomSheet';
 import { LoginView } from './components/LoginView';
+import { MonthDateNavigator } from './components/MonthDateNavigator';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { PWAInstallButton } from './components/PWAInstallButton';
 import { SettingsPanel } from './components/SettingsPanel';
@@ -29,6 +32,7 @@ import {
   generateSalaryPDF,
 } from './lib/export';
 import {
+  calculateAnnualLeaveStats,
   calculateSalarySummary,
   DEFAULT_CONFIG,
   generateDemoMonthData,
@@ -65,9 +69,11 @@ export default function App() {
   const [daysData, setDaysData] = useState<DaysData>({});
   const [pendingAlerts, setPendingAlerts] = useState<PendingMonthAlert[]>([]);
 
-  const [selectedShift, setSelectedShift] = useState<ShiftType>('morning');
+  // Night is the primary default shift; Morning & Overnight are extra shifts
+  const [selectedShift, setSelectedShift] = useState<ShiftType>('night');
   const [selectedType, setSelectedType] = useState<string | null>(null);
   const [activeDaySheet, setActiveDaySheet] = useState<string | null>(null);
+  const [annualModalOpen, setAnnualModalOpen] = useState(false);
 
   const [mobileTab, setMobileTab] = useState<MobileTab>('calendar');
   const [desktopView, setDesktopView] = useState<DesktopView>('workspace');
@@ -91,6 +97,18 @@ export default function App() {
     [daysData, config, month]
   );
 
+  const annualStats = useMemo(
+    () =>
+      calculateAnnualLeaveStats(
+        user,
+        isDemoMode,
+        month,
+        daysData,
+        config.annualQuota
+      ),
+    [user, isDemoMode, month, daysData, config.annualQuota]
+  );
+
   // Sync month data when user / month / demo changes
   const syncFromCloud = useCallback(
     async (targetUser: string, targetMonth: string, silent = false) => {
@@ -98,11 +116,16 @@ export default function App() {
       try {
         const res = await importMonthFromCloud(targetUser, targetMonth);
         if (res.status === 'success' && res.data) {
+          const savedAnnual = Number(
+            localStorage.getItem(`sal_annual_quota_${targetUser}`) ||
+              DEFAULT_CONFIG.annualQuota
+          );
           const nextConf: SalaryConfig = {
             base: Number(res.data.baseSalary || DEFAULT_CONFIG.base),
             days: Number(res.data.config?.workDays || DEFAULT_CONFIG.days),
             hours: Number(res.data.config?.workHours || DEFAULT_CONFIG.hours),
             bonus: Number(res.data.config?.bonus ?? DEFAULT_CONFIG.bonus),
+            annualQuota: Number.isFinite(savedAnnual) ? savedAnnual : DEFAULT_CONFIG.annualQuota,
           };
           const nextDays = res.data.daysData || {};
           setConfig(nextConf);
@@ -195,6 +218,13 @@ export default function App() {
   const addEntryToDay = (dateKey: string, type: string) => {
     setDaysData((prev) => {
       const existing = normalizeEntries(prev[dateKey]);
+      // Prevent duplicating Annual or Day Off on the same date
+      if (
+        (type === 'annual' || type === 'dayoff') &&
+        existing.some((e) => e.split('|')[0] === type)
+      ) {
+        return prev;
+      }
       const next: DaysData = {
         ...prev,
         [dateKey]: [...existing, `${type}|${selectedShift}`],
@@ -256,6 +286,18 @@ export default function App() {
 
   const handleSelectTool = (type: string) => {
     setSelectedType((prev) => (prev === type ? null : type));
+  };
+
+  const handleJumpToDate = (dateKey: string) => {
+    const [y, m, d] = dateKey.split('-').map(Number);
+    // Dates >= 26 belong to the following payroll cycle month
+    const targetDate = d >= 26 ? new Date(y, m, 1) : new Date(y, m - 1, 1);
+    const targetMonth = `${targetDate.getFullYear()}-${String(
+      targetDate.getMonth() + 1
+    ).padStart(2, '0')}`;
+    setMonth(targetMonth);
+    setDesktopView('workspace');
+    setMobileTab('calendar');
   };
 
   const handleCloudSave = async () => {
@@ -377,7 +419,7 @@ export default function App() {
     <div className="min-h-dvh bg-[#0b111e] text-slate-100 pb-24 lg:pb-10">
       <OfflineIndicator />
 
-      {/* Top Bar — 3-Zone Contract on Desktop, Compact App Bar on Mobile */}
+      {/* Top Bar — Clean 3-Zone Contract */}
       <header className="sticky top-0 z-30 h-14 bg-[#0b111e]/90 backdrop-blur-md border-b border-slate-800/90">
         <div className="max-w-7xl mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4 lg:gap-8">
           {/* Zone 1: Brand Wordmark */}
@@ -394,42 +436,38 @@ export default function App() {
               type="button"
               onClick={() => setDesktopView('workspace')}
               className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                desktopView === 'workspace'
-                  ? 'text-teal-400'
-                  : 'hover:text-slate-100'
+                desktopView === 'workspace' ? 'text-teal-400' : 'hover:text-slate-100'
               }`}
             >
               التقويم والملخص
             </button>
             <button
               type="button"
+              onClick={() => setAnnualModalOpen(true)}
+              className="py-1 transition-colors whitespace-nowrap shrink-0 hover:text-cyan-300 cursor-pointer"
+            >
+              سجل Annual ({annualStats.remaining}/{annualStats.quota})
+            </button>
+            <button
+              type="button"
               onClick={() => setDesktopView('settings')}
               className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                desktopView === 'settings'
-                  ? 'text-teal-400'
-                  : 'hover:text-slate-100'
+                desktopView === 'settings' ? 'text-teal-400' : 'hover:text-slate-100'
               }`}
             >
               الإعدادات والمزامنة
             </button>
           </nav>
 
-          {/* Zone 3: Month Picker & Primary Action */}
+          {/* Zone 3: Primary Action */}
           <div className="flex items-center gap-2 shrink-0">
-            <input
-              type="month"
-              value={month}
-              onChange={(e) => setMonth(e.target.value)}
-              aria-label="الشهر"
-              className="h-9 rounded-lg bg-[#121a2b] border border-slate-700/90 px-2.5 font-num text-xs font-semibold text-slate-100 focus:outline-none focus:border-teal-400"
-            />
-            <PWAInstallButton variant="compact" className="hidden sm:inline-flex" />
+            <PWAInstallButton variant="compact" />
             {!isDemoMode && (
               <button
                 type="button"
                 disabled={!!busyText}
                 onClick={handleCloudSave}
-                className="hidden lg:inline-flex min-h-[36px] items-center gap-1.5 rounded-lg bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-xs px-3.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-xs px-3.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
               >
                 <CloudUpload className="w-3.5 h-3.5" />
                 <span>Sync Save</span>
@@ -449,13 +487,21 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-5 space-y-5">
-        {/* Quiet Context Line (No Pill Clutter) */}
+      <main className="max-w-7xl mx-auto px-4 sm:px-6 pt-4 space-y-4">
+        {/* Upgraded Month & Cycle Date Display */}
+        <MonthDateNavigator
+          month={month}
+          onChange={setMonth}
+          username={user}
+          isDemoMode={isDemoMode}
+        />
+
+        {/* Quiet Context Line */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-slate-200">{user}</span>
             <span aria-hidden="true">·</span>
-            <span className="font-en">Cycle 26–25</span>
+            <span className="font-en">Primary Shift: Night</span>
             {isDemoMode && (
               <>
                 <span aria-hidden="true">·</span>
@@ -477,7 +523,7 @@ export default function App() {
           )}
         </div>
 
-        {/* Top KPI Strip (Desktop & Mobile Calendar/Summary quick glance) */}
+        {/* Top KPI Strip (4 Balanced Cards Including Prominent Annual Balance) */}
         <section
           className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${
             mobileTab === 'settings' ? 'hidden lg:grid' : 'grid'
@@ -485,26 +531,55 @@ export default function App() {
         >
           <KpiCard
             label="صافي المرتب"
-            sub="Net Salary"
-            value={`${summary.grandTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })} EGP`}
+            sub={`${summary.hourlyRate.toFixed(1)}/h`}
+            value={`${summary.grandTotal.toLocaleString('en-US', {
+              maximumFractionDigits: 0,
+            })} EGP`}
             tone="text-emerald-400"
           />
-          <KpiCard
-            label="سعر الساعة"
-            sub="Hourly Rate"
-            value={`${summary.hourlyRate.toFixed(2)} EGP`}
-            tone="text-teal-300"
-          />
+
+          {/* Interactive Annual Balance Card (Jan–Dec) */}
+          <button
+            type="button"
+            onClick={() => setAnnualModalOpen(true)}
+            className="rounded-xl bg-[#121a2b] hover:bg-[#162136] border border-cyan-500/35 hover:border-cyan-400/70 p-3.5 text-right transition-colors cursor-pointer"
+          >
+            <div className="flex items-center justify-between gap-1 text-[11px] text-cyan-300">
+              <span className="inline-flex items-center gap-1 truncate font-semibold">
+                <CalendarCheck2 className="w-3.5 h-3.5 shrink-0" />
+                <span>رصيد Annual</span>
+              </span>
+              <span className="font-num opacity-80 shrink-0">{annualStats.year}</span>
+            </div>
+            <div className="mt-1.5 flex items-baseline justify-between gap-1">
+              <span
+                className={`font-num text-lg sm:text-xl font-extrabold ${
+                  annualStats.remaining < 0 ? 'text-rose-400' : 'text-cyan-300'
+                }`}
+              >
+                {annualStats.remaining} / {annualStats.quota}
+              </span>
+              <span className="text-[11px] text-slate-400 whitespace-nowrap">
+                مستخدم {annualStats.used}
+              </span>
+            </div>
+          </button>
+
           <KpiCard
             label="أيام إضافية"
             sub="Extra Days"
             value={summary.extraDaysLabel}
             tone="text-slate-100"
           />
+
           <KpiCard
             label="الخصومات"
             sub="Deductions"
-            value={summary.netDeductions > 0 ? `-${summary.netDeductions.toFixed(0)} EGP` : '0 EGP'}
+            value={
+              summary.netDeductions > 0
+                ? `-${summary.netDeductions.toFixed(0)} EGP`
+                : '0 EGP'
+            }
             tone={summary.netDeductions > 0 ? 'text-rose-400' : 'text-slate-400'}
           />
         </section>
@@ -552,7 +627,7 @@ export default function App() {
               {/* Calendar */}
               <section className="rounded-2xl bg-[#121a2b] border border-slate-800 p-4">
                 <div className="flex items-center justify-between mb-3">
-                  <h2 className="text-sm font-bold text-white">جدول الأيام · 26 – 25</h2>
+                  <h2 className="text-sm font-bold text-white">جدول الأيام · Cycle 26–25</h2>
                   <span className="font-num text-xs text-slate-400">{month}</span>
                 </div>
                 <CalendarGrid
@@ -568,8 +643,10 @@ export default function App() {
             <aside className="lg:col-span-4 space-y-5 sticky top-20">
               <SummaryPanel
                 summary={summary}
+                annualStats={annualStats}
                 pendingAlerts={pendingAlerts}
                 isDemoMode={isDemoMode}
+                onOpenAnnualLog={() => setAnnualModalOpen(true)}
                 onExportPDF={handleExportPDF}
                 onExportSheets={handleExportSheets}
                 busy={!!busyText}
@@ -633,8 +710,10 @@ export default function App() {
           {mobileTab === 'summary' && (
             <SummaryPanel
               summary={summary}
+              annualStats={annualStats}
               pendingAlerts={pendingAlerts}
               isDemoMode={isDemoMode}
+              onOpenAnnualLog={() => setAnnualModalOpen(true)}
               onExportPDF={handleExportPDF}
               onExportSheets={handleExportSheets}
               busy={!!busyText}
@@ -660,7 +739,7 @@ export default function App() {
         </div>
       </main>
 
-      {/* Mobile Fixed Bottom Navigation Bar (Thumb Zone) */}
+      {/* Mobile Fixed Bottom Navigation Bar */}
       <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#0d1424]/95 backdrop-blur-md border-t border-slate-800 pb-safe">
         <div className="grid grid-cols-4 h-16">
           <MobileNavItem
@@ -701,6 +780,14 @@ export default function App() {
         onAddNote={addNoteToDay}
         onDeleteEntry={deleteEntryFromDay}
         onClearDay={clearSingleDay}
+      />
+
+      {/* Annual Leave Log Modal (Jan–Dec) */}
+      <AnnualLogModal
+        open={annualModalOpen}
+        stats={annualStats}
+        onClose={() => setAnnualModalOpen(false)}
+        onJumpToDate={handleJumpToDate}
       />
 
       {/* Quick Note Modal (when Note tool is active) */}
