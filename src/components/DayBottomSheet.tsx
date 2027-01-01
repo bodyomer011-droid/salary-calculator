@@ -14,6 +14,7 @@ interface DayBottomSheetProps {
   dateKey: string | null;
   entries: string[];
   selectedShift: ShiftType;
+  hourlyRate?: number;
   onShiftChange: (shift: ShiftType) => void;
   onClose: () => void;
   onAddEntry: (dateKey: string, type: string) => void;
@@ -26,6 +27,7 @@ export const DayBottomSheet: React.FC<DayBottomSheetProps> = ({
   dateKey,
   entries,
   selectedShift,
+  hourlyRate = 0,
   onShiftChange,
   onClose,
   onAddEntry,
@@ -165,6 +167,7 @@ export const DayBottomSheet: React.FC<DayBottomSheetProps> = ({
           onShiftChange={onShiftChange}
           selectedType={null}
           onSelectType={handleAction}
+          hourlyRate={hourlyRate}
           mode="immediate"
           compact
         />

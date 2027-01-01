@@ -4,6 +4,7 @@ import { DaysData, SalaryConfig, SalarySummary } from '../types/payroll';
 import {
   AR_DAYS,
   formatDateKey,
+  formatMoneyExact,
   getCycleDateRange,
   getCycleDays,
   getEntryDisplayText,
@@ -35,13 +36,13 @@ export function buildSheetsExportRows(
 
   const summaryRows: string[][] = [
     ['Item', 'Value'],
-    ['Base Salary', summary.base.toFixed(0)],
-    ['OT x2', summary.ot2Value.toFixed(0)],
-    ['Night OT x1.5', summary.otNightValue.toFixed(0)],
-    ['Bonus', summary.bonus.toFixed(0)],
-    ['Allowances / Comp', summary.allowances.toFixed(0)],
-    ['Deductions', summary.netDeductions.toFixed(0)],
-    ['Net Salary', summary.grandTotal.toFixed(0)],
+    ['Base Salary', formatMoneyExact(summary.base)],
+    ['OT x2', formatMoneyExact(summary.ot2Value)],
+    ['OT x1.5', formatMoneyExact(summary.otNightValue)],
+    ['Bonus', formatMoneyExact(summary.bonus)],
+    ['Allowances / Comp', formatMoneyExact(summary.allowances)],
+    ['Deductions', formatMoneyExact(summary.netDeductions)],
+    ['Net Salary', formatMoneyExact(summary.grandTotal)],
     ['Extra Days', summary.extraDaysLabel],
     ['Net Days', summary.netDaysLabel],
   ];
@@ -100,27 +101,27 @@ export async function generateSalaryPDF(
     <table style="width:100%;border-collapse:collapse;margin-bottom:18px;font-size:13px;">
       <tr>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">Base Salary · الأساسي</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${config.base.toFixed(0)}</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${formatMoneyExact(config.base)}</td>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">Hourly Rate · الساعة</td>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${summary.hourlyRate.toFixed(2)}</td>
       </tr>
       <tr>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">OT ×2</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${summary.ot2Value.toFixed(0)}</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">Night ×1.5</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${summary.otNightValue.toFixed(0)}</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${formatMoneyExact(summary.ot2Value)}</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">OT ×1.5</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${formatMoneyExact(summary.otNightValue)}</td>
       </tr>
       <tr>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">Allowances · البدلات</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;color:#047857;">${summary.allowances.toFixed(0)}</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;color:#047857;">${formatMoneyExact(summary.allowances)}</td>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">Deductions · الخصم</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;color:#be123c;">${summary.netDeductions.toFixed(0)}</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;color:#be123c;">${formatMoneyExact(summary.netDeductions)}</td>
       </tr>
       <tr>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:700;background:#f8fafc;">Bonus · المكافأة</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${config.bonus.toFixed(0)}</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-family:monospace;">${formatMoneyExact(config.bonus)}</td>
         <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:800;background:#ecfdf5;color:#047857;">Net Salary · الصافي</td>
-        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:800;font-family:monospace;font-size:15px;background:#ecfdf5;color:#047857;">${summary.grandTotal.toFixed(0)} EGP</td>
+        <td style="padding:8px 10px;border:1px solid #e2e8f0;font-weight:800;font-family:monospace;font-size:15px;background:#ecfdf5;color:#047857;">${formatMoneyExact(summary.grandTotal)} EGP</td>
       </tr>
     </table>
     <div style="font-size:14px;font-weight:700;margin-bottom:8px;">Daily Log · سجل الأيام</div>

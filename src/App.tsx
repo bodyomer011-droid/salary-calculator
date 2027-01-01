@@ -1,8 +1,9 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   BarChart3,
   Calendar as CalendarIcon,
   CalendarCheck2,
+  Check,
   CloudUpload,
   LogOut,
   ShieldCheck,
@@ -38,14 +39,17 @@ import {
   calculateAnnualLeaveStats,
   calculateSalarySummary,
   DEFAULT_CONFIG,
+  formatMoneyExact,
   generateDemoMonthData,
   getCurrentMonthKey,
   getEntryDisplayText,
   getLocalStorageKey,
+  isLocalMonthDirty,
   loadLocalMonth,
   normalizeEntries,
   saveLocalMonth,
   scanPendingCompensations,
+  setLocalMonthDirty,
 } from './lib/payroll';
 import {
   DaysData,
@@ -92,10 +96,21 @@ export default function App() {
   const [desktopView, setDesktopView] = useState<DesktopView>('workspace');
 
   const [busyText, setBusyText] = useState<string | null>(null);
+  const [syncState, setSyncState] = useState<'idle' | 'saving' | 'saved' | 'unsynced'>('idle');
   const [toast, setToast] = useState<ToastNotice | null>(null);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [noteModalDate, setNoteModalDate] = useState<string | null>(null);
   const [noteModalValue, setNoteModalValue] = useState('');
+
+  const syncSeqRef = useRef(0);
+  const autoSaveTimerRef = useRef<number | null>(null);
+  const savedResetTimerRef = useRef<number | null>(null);
+  const pendingAutoSaveRef = useRef<{
+    user: string;
+    month: string;
+    config: SalaryConfig;
+    daysData: DaysData;
+  } | null>(null);
 
   const isAdmin = !isDemoMode && userRole === 'admin' && Boolean(adminToken);
 
@@ -124,12 +139,60 @@ export default function App() {
     [user, isDemoMode, month, daysData, config.annualQuota]
   );
 
+  const pushMonthToCloudSilent = useCallback(
+    async (
+      targetUser: string,
+      targetMonth: string,
+      targetConf: SalaryConfig,
+      targetDays: DaysData
+    ) => {
+      setSyncState('saving');
+      try {
+        const res = await saveMonthToCloud(targetUser, targetMonth, targetConf, targetDays);
+        if (res.status === 'success') {
+          setLocalMonthDirty(targetUser, targetMonth, false);
+          setSyncState('saved');
+          if (savedResetTimerRef.current) window.clearTimeout(savedResetTimerRef.current);
+          savedResetTimerRef.current = window.setTimeout(() => {
+            setSyncState((prev) => (prev === 'saved' ? 'idle' : prev));
+          }, 2500);
+        } else {
+          setSyncState('unsynced');
+        }
+      } catch {
+        setSyncState('unsynced');
+      }
+    },
+    []
+  );
+
+  const flushPendingAutoSave = useCallback(() => {
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    const pending = pendingAutoSaveRef.current;
+    if (pending) {
+      pendingAutoSaveRef.current = null;
+      void pushMonthToCloudSilent(
+        pending.user,
+        pending.month,
+        pending.config,
+        pending.daysData
+      );
+    }
+  }, [pushMonthToCloudSilent]);
+
   // Sync month data when user / month / demo changes
   const syncFromCloud = useCallback(
     async (targetUser: string, targetMonth: string, silent = false) => {
+      const reqSeq = ++syncSeqRef.current;
       if (!silent) setBusyText('جاري الاستيراد...');
       try {
         const res = await importMonthFromCloud(targetUser, targetMonth);
+        // Drop stale response if user switched months or edited locally while fetching
+        if (silent && reqSeq !== syncSeqRef.current) return;
+
         if (res.status === 'success' && res.data) {
           const savedAnnual = Number(
             localStorage.getItem(`sal_annual_quota_${targetUser}`) ||
@@ -146,6 +209,8 @@ export default function App() {
           setConfig(nextConf);
           setDaysData(nextDays);
           saveLocalMonth(targetUser, targetMonth, nextDays, nextConf);
+          setLocalMonthDirty(targetUser, targetMonth, false);
+          setSyncState('idle');
           if (!silent) notify('success', 'تم تحديث البيانات من Sheet');
         } else if (!silent && res.status === 'empty') {
           notify('info', 'لا توجد بيانات محفوظة لهذا الشهر');
@@ -183,7 +248,12 @@ export default function App() {
       return;
     }
 
+    // Flush any pending unsaved edits from the previous month before switching
+    flushPendingAutoSave();
+
     const local = loadLocalMonth(user, month);
+    const hasUnsyncedLocal = isLocalMonthDirty(user, month);
+
     if (local) {
       setConfig(local.conf);
       setDaysData(local.days);
@@ -191,16 +261,64 @@ export default function App() {
       setDaysData({});
     }
     setPendingAlerts(scanPendingCompensations(user, month));
-    syncFromCloud(user, month, true);
-  }, [user, isDemoMode, month, syncFromCloud]);
+
+    if (hasUnsyncedLocal && local) {
+      // Never overwrite unsynced local edits with older cloud data — push them instead
+      syncSeqRef.current += 1;
+      void pushMonthToCloudSilent(user, month, local.conf, local.days);
+    } else {
+      syncFromCloud(user, month, true);
+    }
+  }, [user, isDemoMode, month, syncFromCloud, flushPendingAutoSave, pushMonthToCloudSilent]);
+
+  // Flush unsynced edits automatically when back online
+  useEffect(() => {
+    const handleOnline = () => {
+      if (!user || isDemoMode) return;
+      if (pendingAutoSaveRef.current) {
+        flushPendingAutoSave();
+      } else if (isLocalMonthDirty(user, month)) {
+        const local = loadLocalMonth(user, month);
+        if (local) void pushMonthToCloudSilent(user, month, local.conf, local.days);
+      }
+    };
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [user, isDemoMode, month, flushPendingAutoSave, pushMonthToCloudSilent]);
 
   const persistLocal = useCallback(
     (nextDays: DaysData, nextConf: SalaryConfig) => {
       if (!user || isDemoMode) return;
+      syncSeqRef.current += 1;
       saveLocalMonth(user, month, nextDays, nextConf);
+      setLocalMonthDirty(user, month, true);
       setPendingAlerts(scanPendingCompensations(user, month));
+      setSyncState('saving');
+
+      pendingAutoSaveRef.current = {
+        user,
+        month,
+        config: nextConf,
+        daysData: nextDays,
+      };
+
+      if (autoSaveTimerRef.current) {
+        window.clearTimeout(autoSaveTimerRef.current);
+      }
+      autoSaveTimerRef.current = window.setTimeout(() => {
+        autoSaveTimerRef.current = null;
+        const pending = pendingAutoSaveRef.current;
+        if (!pending) return;
+        pendingAutoSaveRef.current = null;
+        void pushMonthToCloudSilent(
+          pending.user,
+          pending.month,
+          pending.config,
+          pending.daysData
+        );
+      }, 1200);
     },
-    [user, isDemoMode, month]
+    [user, isDemoMode, month, pushMonthToCloudSilent]
   );
 
   const handleLogin = async (username: string, password: string) => {
@@ -241,6 +359,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
+    flushPendingAutoSave();
     localStorage.removeItem('salary_app_user');
     localStorage.removeItem('salary_app_role');
     localStorage.removeItem('salary_app_admin_token');
@@ -349,12 +468,29 @@ export default function App() {
       notify('info', 'الحفظ في Sheet متاح للحسابات الفعلية فقط');
       return;
     }
+    if (autoSaveTimerRef.current) {
+      window.clearTimeout(autoSaveTimerRef.current);
+      autoSaveTimerRef.current = null;
+    }
+    pendingAutoSaveRef.current = null;
     setBusyText('جاري الحفظ...');
+    setSyncState('saving');
     try {
       const res = await saveMonthToCloud(user, month, config, daysData);
-      if (res.status === 'success') notify('success', 'تم الحفظ في Google Sheet');
-      else notify('error', res.message || 'فشل الحفظ');
+      if (res.status === 'success') {
+        setLocalMonthDirty(user, month, false);
+        setSyncState('saved');
+        if (savedResetTimerRef.current) window.clearTimeout(savedResetTimerRef.current);
+        savedResetTimerRef.current = window.setTimeout(() => {
+          setSyncState((prev) => (prev === 'saved' ? 'idle' : prev));
+        }, 2500);
+        notify('success', 'تم الحفظ في Google Sheet');
+      } else {
+        setSyncState('unsynced');
+        notify('error', res.message || 'فشل الحفظ');
+      }
     } catch {
+      setSyncState('unsynced');
       notify('error', 'فشل الاتصال بـ Google Sheets');
     } finally {
       setBusyText(null);
@@ -436,11 +572,10 @@ export default function App() {
   const confirmClearMonth = () => {
     setDaysData({});
     if (user && !isDemoMode) {
-      localStorage.removeItem(getLocalStorageKey(user, month));
-      setPendingAlerts(scanPendingCompensations(user, month));
+      persistLocal({}, config);
     }
     setConfirmClearOpen(false);
-    notify('info', 'تم مسح بيانات الشهر');
+    notify('info', 'تم مسح بيانات الشهر وحفظ التعديل');
   };
 
   if (!user) {
@@ -521,10 +656,26 @@ export default function App() {
                 type="button"
                 disabled={!!busyText}
                 onClick={handleCloudSave}
-                className="min-h-[36px] inline-flex items-center gap-1.5 rounded-lg bg-teal-400 hover:bg-teal-300 text-slate-950 font-bold text-xs px-3.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50"
+                className={`min-h-[36px] inline-flex items-center gap-1.5 rounded-lg font-bold text-xs px-3.5 transition-colors cursor-pointer whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                  syncState === 'unsynced'
+                    ? 'bg-amber-400 hover:bg-amber-300 text-slate-950'
+                    : 'bg-teal-400 hover:bg-teal-300 text-slate-950'
+                }`}
               >
-                <CloudUpload className="w-3.5 h-3.5" />
-                <span>Sync Save</span>
+                {syncState === 'saved' ? (
+                  <Check className="w-3.5 h-3.5" />
+                ) : (
+                  <CloudUpload className={`w-3.5 h-3.5 ${syncState === 'saving' ? 'animate-pulse' : ''}`} />
+                )}
+                <span>
+                  {syncState === 'saving'
+                    ? 'جاري الحفظ...'
+                    : syncState === 'saved'
+                    ? 'تم الحفظ'
+                    : syncState === 'unsynced'
+                    ? 'حفظ في Sheet'
+                    : 'Sync Save'}
+                </span>
               </button>
             )}
             <button
@@ -591,10 +742,8 @@ export default function App() {
             >
               <KpiCard
                 label="صافي المرتب"
-                sub={`${summary.hourlyRate.toFixed(1)}/h`}
-                value={`${summary.grandTotal.toLocaleString('en-US', {
-                  maximumFractionDigits: 0,
-                })} EGP`}
+                sub={`${summary.hourlyRate.toFixed(2)}/h`}
+                value={`${formatMoneyExact(summary.grandTotal)} EGP`}
                 tone="text-emerald-400"
               />
 
@@ -636,7 +785,7 @@ export default function App() {
                 sub="Deductions"
                 value={
                   summary.netDeductions > 0
-                    ? `-${summary.netDeductions.toFixed(0)} EGP`
+                    ? `-${formatMoneyExact(summary.netDeductions)} EGP`
                     : '0 EGP'
                 }
                 tone={summary.netDeductions > 0 ? 'text-rose-400' : 'text-slate-400'}
@@ -693,6 +842,7 @@ export default function App() {
                   onShiftChange={setSelectedShift}
                   selectedType={selectedType}
                   onSelectType={handleSelectTool}
+                  hourlyRate={summary.hourlyRate}
                 />
               </section>
 
@@ -764,6 +914,7 @@ export default function App() {
                   onShiftChange={setSelectedShift}
                   selectedType={selectedType}
                   onSelectType={handleSelectTool}
+                  hourlyRate={summary.hourlyRate}
                   compact
                 />
               </div>
@@ -862,6 +1013,7 @@ export default function App() {
         dateKey={activeDaySheet}
         entries={activeDaySheet ? normalizeEntries(daysData[activeDaySheet]) : []}
         selectedShift={selectedShift}
+        hourlyRate={summary.hourlyRate}
         onShiftChange={setSelectedShift}
         onClose={() => setActiveDaySheet(null)}
         onAddEntry={addEntryToDay}

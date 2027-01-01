@@ -44,6 +44,10 @@ export interface SalarySummary {
   grandTotal: number;
   totX2Hours: number;
   totNightHours: number;
+  rawX2Label: string;
+  totX2Label: string;
+  rawNightLabel: string;
+  totNightLabel: string;
   holidayDaysCount: number;
   fridayDaysCount: number;
   doubleWorkDaysCount: number;

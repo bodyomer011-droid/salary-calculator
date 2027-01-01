@@ -49,7 +49,11 @@ export const MONTHS_META = [
 
 export function getCurrentMonthKey(): string {
   const now = new Date();
-  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const target =
+    now.getDate() >= 26
+      ? new Date(now.getFullYear(), now.getMonth() + 1, 1)
+      : new Date(now.getFullYear(), now.getMonth(), 1);
+  return `${target.getFullYear()}-${String(target.getMonth() + 1).padStart(2, '0')}`;
 }
 
 export function shiftMonthKey(monthStr: string, delta: number): string {
@@ -120,11 +124,60 @@ export function getShiftShortCode(shift: ShiftType): string {
   return 'N';
 }
 
+export function parseDurationHours(raw: string): number {
+  const clean = String(raw || '')
+    .trim()
+    .replace(/h$/i, '');
+  if (!clean) return 0;
+  if (clean.includes(':')) {
+    const [hStr, mStr] = clean.split(':');
+    const h = Math.max(0, parseInt(hStr || '0', 10) || 0);
+    const m = Math.max(0, parseInt(mStr || '0', 10) || 0);
+    return h + m / 60;
+  }
+  return Math.max(0, parseFloat(clean) || 0);
+}
+
+export function formatDurationToken(hours: number, minutes: number): string {
+  const totalMins = Math.max(
+    0,
+    Math.round((Number(hours) || 0) * 60 + (Number(minutes) || 0))
+  );
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  if (m === 0) return `${h}`;
+  return `${h}:${String(m).padStart(2, '0')}`;
+}
+
+export function formatHoursToHM(decimalHours: number): string {
+  const totalMins = Math.round(Math.abs(decimalHours) * 60);
+  if (totalMins === 0) return '0h';
+  const h = Math.floor(totalMins / 60);
+  const m = totalMins % 60;
+  if (m === 0) return `${h}h`;
+  return `${h}:${String(m).padStart(2, '0')}h`;
+}
+
+export function formatMoneyExact(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  const hasCents = Math.abs(rounded - Math.round(rounded)) > 0.004;
+  return rounded.toLocaleString('en-US', {
+    minimumFractionDigits: hasCents ? 2 : 0,
+    maximumFractionDigits: hasCents ? 2 : 0,
+  });
+}
+
 export function getEntryDisplayText(type: string): string {
   if (type === '0.5h*2') return '0.5h ×2';
   if (type === '0.5h*1.5') return '0.5h ×1.5';
-  if (type.endsWith('h*2')) return `${type.replace('h*2', '')}h ×2`;
-  if (type.endsWith('h*1.5')) return `${type.replace('h*1.5', '')}h ×1.5`;
+  if (type.endsWith('h*2')) {
+    const dur = type.replace('h*2', '');
+    return dur.includes(':') ? `${dur} ×2` : `${dur}h ×2`;
+  }
+  if (type.endsWith('h*1.5')) {
+    const dur = type.replace('h*1.5', '');
+    return dur.includes(':') ? `${dur} ×1.5` : `${dur}h ×1.5`;
+  }
   if (type === 'dayoff') return 'Day Off · راحة';
   if (type === 'annual') return 'Annual · سنوي';
   if (type === 'holiday*2') return 'Double Paid';
@@ -137,10 +190,12 @@ export function getEntryDisplayText(type: string): string {
   if (type === 'comp*2d') return 'تعويض 2d';
   if (type === 'comp*3d') return 'تعويض 3d';
   if (type.startsWith('deduct*') && type.endsWith('h')) {
-    return `خصم ${type.split('*')[1]}`;
+    const dur = type.split('*')[1];
+    return dur.includes(':') ? `خصم ${dur.replace('h', '')}` : `خصم ${dur}`;
   }
   if (type.startsWith('comp*') && type.endsWith('h')) {
-    return `تعويض ${type.split('*')[1]}`;
+    const dur = type.split('*')[1];
+    return dur.includes(':') ? `تعويض ${dur.replace('h', '')}` : `تعويض ${dur}`;
   }
   if (type.startsWith('comment*')) {
     return type.substring(8);
@@ -162,10 +217,14 @@ export function getEntryTone(type: string, shift: ShiftType): string {
   return 'bg-violet-500/20 text-violet-200 border-violet-500/35';
 }
 
-function formatDaysAndHours(days: number, hours: number): string {
-  if (days > 0 && hours > 0) return `${days} يوم · ${hours}h`;
+function formatDaysAndMinutes(days: number, remainingMins: number): string {
+  const h = Math.floor(remainingMins / 60);
+  const m = remainingMins % 60;
+  const timePart =
+    remainingMins <= 0 ? '' : m === 0 ? `${h}h` : `${h}:${String(m).padStart(2, '0')}h`;
+  if (days > 0 && timePart) return `${days} يوم · ${timePart}`;
   if (days > 0) return `${days} يوم`;
-  if (hours > 0) return `${hours}h`;
+  if (timePart) return timePart;
   return '0 يوم';
 }
 
@@ -204,7 +263,7 @@ export function calculateSalarySummary(
         else if (v === 'deduct*2d') ded += rate * workHours * 2;
         else if (v === 'deduct*3d') ded += rate * workHours * 3;
         else if (v.startsWith('deduct*') && v.includes('h')) {
-          ded += rate * (parseFloat(v.split('*')[1].replace('h', '')) || 0);
+          ded += rate * parseDurationHours(v.split('*')[1]);
         } else if (v === 'holiday*2') {
           allowances += rate * workHours * 2;
           holidayDaysCount += 2;
@@ -218,13 +277,13 @@ export function calculateSalarySummary(
         else if (v === 'comp*2d') compValue += rate * workHours * 2;
         else if (v === 'comp*3d') compValue += rate * workHours * 3;
         else if (v.startsWith('comp*') && v.includes('h')) {
-          compValue += rate * (parseFloat(v.split('*')[1].replace('h', '')) || 0);
+          compValue += rate * parseDurationHours(v.split('*')[1]);
         } else if (v.includes('h*2')) {
-          const h = parseFloat(v.split('h*')[0]) || 0;
+          const h = parseDurationHours(v.split('h*')[0]);
           hoursX2Count += h;
           ot2 += h * 2 * rate;
         } else if (v.includes('h*1.5')) {
-          const h = parseFloat(v.split('h*')[0]) || 0;
+          const h = parseDurationHours(v.split('h*')[0]);
           hoursNightCount += h;
           otNight += h * 1.5 * rate;
         }
@@ -244,14 +303,20 @@ export function calculateSalarySummary(
 
   const totX2Hours = Math.round(hoursX2Count * 2 * 100) / 100;
   const totNightHours = Math.round(hoursNightCount * 1.5 * 100) / 100;
+  const rawX2Label = formatHoursToHM(hoursX2Count);
+  const totX2Label = formatHoursToHM(hoursX2Count * 2);
+  const rawNightLabel = formatHoursToHM(hoursNightCount);
+  const totNightLabel = formatHoursToHM(hoursNightCount * 1.5);
 
+  const dayMins = Math.max(1, Math.round(workHours * 60));
   const totalEquivalentHours = hoursX2Count * 2 + hoursNightCount * 1.5;
-  const daysFromHours = Math.floor(totalEquivalentHours / 8);
-  const remainingHours = Math.round((totalEquivalentHours % 8) * 100) / 100;
+  const totalEqMins = Math.round(totalEquivalentHours * 60);
+  const daysFromHours = Math.floor(totalEqMins / dayMins);
+  const remainingMins = totalEqMins % dayMins;
   const finalTotalDays =
     daysFromHours + holidayDaysCount + fridayDaysCount + doubleWorkDaysCount;
 
-  const extraDaysLabel = formatDaysAndHours(finalTotalDays, remainingHours);
+  const extraDaysLabel = formatDaysAndMinutes(finalTotalDays, remainingMins);
 
   const netCompDeductHours = rate > 0 ? (compValue - rawDeduct) / rate : 0;
   const totalNetHours =
@@ -259,15 +324,14 @@ export function calculateSalarySummary(
     (holidayDaysCount + fridayDaysCount + doubleWorkDaysCount) * workHours +
     netCompDeductHours;
 
-  const isNetNegative = totalNetHours < -0.001;
-  const absHours = Math.abs(totalNetHours);
-  const netDays = Math.floor(absHours / workHours);
-  const netRemainingHours = Math.round((absHours % workHours) * 100) / 100;
-  const baseNetLabel = formatDaysAndHours(netDays, netRemainingHours);
+  const totalNetMins = Math.round(totalNetHours * 60);
+  const isNetNegative = totalNetMins < 0;
+  const absNetMins = Math.abs(totalNetMins);
+  const netDays = Math.floor(absNetMins / dayMins);
+  const netRemainingMins = absNetMins % dayMins;
+  const baseNetLabel = formatDaysAndMinutes(netDays, netRemainingMins);
   const netDaysLabel =
-    isNetNegative && (netDays > 0 || netRemainingHours > 0)
-      ? `-${baseNetLabel}`
-      : baseNetLabel;
+    isNetNegative && absNetMins > 0 ? `-${baseNetLabel}` : baseNetLabel;
 
   const grandTotal = base + ot2 + otNight + allowances + bonus - ded;
 
@@ -284,12 +348,16 @@ export function calculateSalarySummary(
     grandTotal,
     totX2Hours,
     totNightHours,
+    rawX2Label,
+    totX2Label,
+    rawNightLabel,
+    totNightLabel,
     holidayDaysCount,
     fridayDaysCount,
     doubleWorkDaysCount,
     extraDaysLabel,
     netDaysLabel,
-    isNetNegative: isNetNegative && (netDays > 0 || netRemainingHours > 0),
+    isNetNegative: isNetNegative && absNetMins > 0,
   };
 }
 
@@ -454,6 +522,16 @@ export function saveLocalMonth(
     JSON.stringify({ days, conf })
   );
   localStorage.setItem(`sal_annual_quota_${username}`, String(conf.annualQuota || 14));
+}
+
+export function isLocalMonthDirty(username: string, month: string): boolean {
+  return localStorage.getItem(`sal_dirty_${username}_${month}`) === '1';
+}
+
+export function setLocalMonthDirty(username: string, month: string, dirty: boolean): void {
+  const key = `sal_dirty_${username}_${month}`;
+  if (dirty) localStorage.setItem(key, '1');
+  else localStorage.removeItem(key);
 }
 
 export function scanPendingCompensations(

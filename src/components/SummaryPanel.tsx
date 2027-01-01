@@ -1,5 +1,6 @@
 import React from 'react';
 import { AlertTriangle, FileSpreadsheet, FileText } from 'lucide-react';
+import { formatMoneyExact } from '../lib/payroll';
 import { AnnualLeaveStats, PendingMonthAlert, SalarySummary } from '../types/payroll';
 
 interface SummaryPanelProps {
@@ -33,7 +34,7 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
         </div>
         <div className="mt-2 flex items-baseline gap-2">
           <span className="font-num text-3xl sm:text-4xl font-extrabold tracking-tight">
-            {summary.grandTotal.toLocaleString('en-US', { maximumFractionDigits: 0 })}
+            {formatMoneyExact(summary.grandTotal)}
           </span>
           <span className="font-en text-sm font-bold text-emerald-100">EGP</span>
         </div>
@@ -74,14 +75,14 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
         </div>
 
         <div className="divide-y divide-slate-800/80 text-sm">
-          <Row label="الأساسي · Base" value={summary.base.toFixed(0)} />
-          <Row label="إضافي · OT ×2" value={summary.ot2Value.toFixed(0)} tone="text-emerald-400" />
-          <Row label="ليلي · Night ×1.5" value={summary.otNightValue.toFixed(0)} tone="text-violet-400" />
-          <Row label="مكافأة · Bonus" value={summary.bonus.toFixed(0)} />
-          <Row label="بدلات / فائض · Allowances" value={summary.allowances.toFixed(0)} tone="text-teal-400" />
+          <Row label="الأساسي · Base" value={formatMoneyExact(summary.base)} />
+          <Row label="إضافي · OT ×2" value={formatMoneyExact(summary.ot2Value)} tone="text-emerald-400" />
+          <Row label="إضافي · OT ×1.5" value={formatMoneyExact(summary.otNightValue)} tone="text-violet-400" />
+          <Row label="مكافأة · Bonus" value={formatMoneyExact(summary.bonus)} />
+          <Row label="بدلات / فائض · Allowances" value={formatMoneyExact(summary.allowances)} tone="text-teal-400" />
           <Row
             label="الخصم الصافي · Deductions"
-            value={summary.netDeductions > 0 ? `-${summary.netDeductions.toFixed(0)}` : '0'}
+            value={summary.netDeductions > 0 ? `-${formatMoneyExact(summary.netDeductions)}` : '0'}
             tone="text-rose-400"
           />
         </div>
@@ -111,14 +112,28 @@ export const SummaryPanel: React.FC<SummaryPanelProps> = ({
               {annualStats.remaining} / {annualStats.quota}d
             </span>
           </button>
-          <Row label="ساعات ×2" value={`${summary.totX2Hours}h`} />
-          <Row label="ساعات ليلي ×1.5" value={`${summary.totNightHours}h`} />
+          <Row
+            label="ساعات ×2 (فعلي ← محتسب)"
+            value={
+              summary.rawX2Label === '0h'
+                ? '0h'
+                : `${summary.rawX2Label} → ${summary.totX2Label}`
+            }
+          />
+          <Row
+            label="ساعات ×1.5 (فعلي ← محتسب)"
+            value={
+              summary.rawNightLabel === '0h'
+                ? '0h'
+                : `${summary.rawNightLabel} → ${summary.totNightLabel}`
+            }
+          />
           <Row label="Double Paid · عيد" value={`${summary.holidayDaysCount}d`} />
           <Row label="Friday ×2 · جمعة" value={`${summary.fridayDaysCount}d`} />
           <Row label="Double · يوم" value={`${summary.doubleWorkDaysCount}d`} />
           <Row label="إجمالي الأيام الإضافية" value={summary.extraDaysLabel} tone="text-teal-300" />
-          <Row label="قيمة التعويضات · Comp" value={`${summary.compValue.toFixed(0)} EGP`} tone="text-sky-400" />
-          <Row label="إجمالي الخصم قبل التسوية" value={`${summary.rawDeductions.toFixed(0)} EGP`} tone="text-rose-400" />
+          <Row label="قيمة التعويضات · Comp" value={`${formatMoneyExact(summary.compValue)} EGP`} tone="text-sky-400" />
+          <Row label="إجمالي الخصم قبل التسوية" value={`${formatMoneyExact(summary.rawDeductions)} EGP`} tone="text-rose-400" />
           <Row
             label="صافي الأيام بعد التسوية"
             value={summary.netDaysLabel}
